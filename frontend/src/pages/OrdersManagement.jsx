@@ -1,6 +1,7 @@
 // ============================================================
-// 📁 pages/OrdersManagement.jsx — Orders (Overview style)
-// Date filter + status filters + search + light table rows + round action buttons
+// 📁 pages/OrdersManagement.jsx — Orders (Design 1: stat cards + filter pills)
+// Status pills + stat cards (with sparklines + period comparison) + search
+// + attribute filter chips (Wilaya / Product / Duplicates) + table
 // + Create Order (manual order from the merchant dashboard)
 // ============================================================
 import { useState, useEffect, useRef } from "react";
@@ -112,16 +113,32 @@ const CSS = `
 .od-btn-create:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
 .od-btn-create:disabled{opacity:.6;cursor:not-allowed;}
 
-/* filter bar: date select + status chips */
-.od-fbar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;position:relative;z-index:5;}
+/* stat cards row: date card + 4 metric cards */
+.od-stats{
+  display:grid;grid-template-columns:minmax(150px,.85fr) repeat(4,minmax(0,1fr));gap:12px;
+  position:relative;z-index:5;
+}
+.od-sc{
+  display:flex;flex-direction:column;min-width:0;
+  padding:18px 20px 14px;border-radius:22px;background:#fff;
+  border:1px solid rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(137,75,244,.08);
+}
+.od-sc__l{font-size:.85rem;font-weight:500;color:#6b7280;margin:0;}
+.od-sc__v{font-size:1.9rem;font-weight:700;line-height:1.15;color:#111827;margin:6px 0 2px;}
+.od-sc__d{font-size:.8rem;font-weight:600;margin:0 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.od-sc__d--good{color:#10b981;}
+.od-sc__d--bad{color:#ef4444;}
+.od-sc__d--flat{color:#9ca3af;}
+.od-sc__vs{font-weight:500;color:#9ca3af;}
+.od-sc__spark{display:block;width:100%;height:30px;margin-top:auto;}
 
-/* date select (same look as Overview period select) */
-.od-dsel{position:relative;}
+/* date select (card) */
+.od-dsel{position:relative;height:100%;}
 .od-dsel__btn{
-  display:flex;align-items:center;gap:9px;height:42px;padding:0 18px;
-  border:1px solid rgba(255,255,255,.9);border-radius:999px;background:#fff;
-  box-shadow:0 2px 10px rgba(137,75,244,.10);
-  font-family:inherit;font-size:.85rem;font-weight:600;color:#111827;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:100%;min-height:64px;padding:0 18px;
+  border:1px solid rgba(255,255,255,.9);border-radius:22px;background:#fff;
+  box-shadow:0 2px 10px rgba(137,75,244,.08);
+  font-family:inherit;font-size:.95rem;font-weight:600;color:#111827;cursor:pointer;
   transition:box-shadow .15s;
 }
 .od-dsel__btn:hover{box-shadow:0 4px 16px rgba(137,75,244,.18);}
@@ -131,7 +148,7 @@ const CSS = `
 .od-dsel__chev{transition:transform .15s;}
 .od-dsel.is-open .od-dsel__chev{transform:rotate(180deg);}
 .od-dsel__menu{
-  position:absolute;top:calc(100% + 8px);right:0;min-width:190px;
+  position:absolute;top:calc(100% + 8px);left:0;min-width:190px;
   background:#fff;border:1px solid #ebe7f7;border-radius:24px;
   box-shadow:0 12px 36px rgba(137,75,244,.14);padding:8px;z-index:30;
   animation:od-pop .14s ease;
@@ -178,10 +195,74 @@ const CSS = `
 }
 .od-search input::placeholder{color:#9ca3af;}
 
+/* attribute filter chips */
+.od-frow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:relative;z-index:4;}
+.od-fc{
+  display:inline-flex;align-items:center;height:40px;border-radius:999px;
+  border:1px solid #e6e0f5;background:#fff;color:#374151;
+  transition:border-color .15s,background .15s,color .15s,box-shadow .15s;
+}
+.od-fc:hover{border-color:#c4b5fd;color:#894bf4;}
+.od-fc.is-open{border-color:#894bf4;box-shadow:0 0 0 2px rgba(137,75,244,.18);}
+.od-fc.is-on{border-color:#894bf4;background:#f4f1fe;color:#7c3aed;}
+.od-fc__main{
+  display:inline-flex;align-items:center;gap:8px;height:100%;padding:0 16px;
+  border:none;background:none;color:inherit;border-radius:999px;
+  font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.od-fc.is-on .od-fc__main{padding-right:6px;}
+.od-fc__main:focus-visible,.od-fc__x:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
+.od-fc__t{max-width:220px;overflow:hidden;text-overflow:ellipsis;}
+.od-fc__x{
+  width:24px;height:24px;margin-right:8px;border:none;border-radius:50%;background:transparent;color:inherit;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.od-fc__x:hover{background:rgba(137,75,244,.14);}
+.od-clearall{
+  border:none;background:none;padding:0 6px;height:40px;
+  font-family:inherit;font-size:.85rem;font-weight:600;color:#894bf4;cursor:pointer;
+}
+.od-clearall:hover{text-decoration:underline;}
+.od-clearall:focus-visible{outline:2px solid #894bf4;outline-offset:2px;border-radius:6px;}
+
+/* filter popover */
+.od-fpop{
+  position:fixed;z-index:300;width:264px;background:#fff;border:1px solid #ebe7f7;border-radius:22px;
+  box-shadow:0 12px 36px rgba(137,75,244,.16);padding:10px;
+  font-family:'Inter',sans-serif;animation:od-pop .14s ease;
+}
+.od-fpop__search{
+  display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;margin-bottom:8px;
+  border:1px solid #ebe7f7;border-radius:999px;color:#9ca3af;
+}
+.od-fpop__search:focus-within{border-color:#894bf4;box-shadow:0 0 0 2px rgba(137,75,244,.18);}
+.od-fpop__search input{
+  flex:1;min-width:0;border:none;outline:none;background:transparent;
+  font-family:inherit;font-size:.82rem;color:#111827;
+}
+.od-fpop__list{max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;}
+.od-fpop__item{
+  display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:999px;
+  font-size:.83rem;font-weight:500;color:#374151;cursor:pointer;
+}
+.od-fpop__item:hover{background:#f4f1fe;color:#894bf4;}
+.od-fpop__lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.od-fpop__n{
+  min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:#f4f1fe;color:#894bf4;
+  font-size:.72rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;
+}
+.od-fpop__empty{padding:14px 10px;text-align:center;color:#9ca3af;font-size:.8rem;}
+.od-fpop__foot{display:flex;justify-content:flex-end;margin-top:8px;padding-top:8px;border-top:1px solid #f1ecfd;}
+.od-fpop__clear{
+  height:32px;padding:0 14px;border:none;border-radius:999px;background:none;
+  font-family:inherit;font-size:.8rem;font-weight:600;color:#894bf4;cursor:pointer;
+}
+.od-fpop__clear:hover:not(:disabled){background:#f4f1fe;}
+.od-fpop__clear:disabled{color:#c9c4d9;cursor:not-allowed;}
+
 /* table card */
 .od-card{
-  background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.85);border-radius:18px;
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  background:#fff;border:1px solid rgba(255,255,255,.85);border-radius:22px;
   box-shadow:0 4px 20px rgba(137,75,244,.07);overflow:hidden;
 }
 .od-scroll{overflow-x:auto;}
@@ -192,7 +273,7 @@ const CSS = `
   gap:12px;align-items:center;padding:12px 18px;font-size:.84rem;
 }
 .od-row + .od-row{border-top:1px solid #f1ecfd;}
-.od-row--head{font-size:.78rem;color:#6b7280;font-weight:600;padding:14px 18px;background:rgba(250,247,255,.9);}
+.od-row--head{font-size:.78rem;color:#6b7280;font-weight:600;padding:14px 18px;background:#fff;border-bottom:1px solid #f1ecfd;}
 .od-row:not(.od-row--head):hover{background:rgba(244,241,254,.55);}
 .od-row.is-sel{background:rgba(237,233,255,.6);}
 .od-th-r{text-align:right;}
@@ -349,7 +430,7 @@ const CSS = `
 
 .od-foot{
   display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-  border-top:1px solid #f1ecfd;padding:12px 18px;background:rgba(250,247,255,.9);
+  border-top:1px solid #f1ecfd;padding:12px 18px;background:#fff;
   font-size:.8rem;color:#6b7280;
 }
 .od-foot strong{color:#111827;}
@@ -369,9 +450,16 @@ const CSS = `
 .od-pgb:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
 .od-empty{padding:48px 20px;text-align:center;color:#9ca3af;font-size:.9rem;}
 
+@media (max-width:1100px){
+  .od-stats{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .od-stats > .od-dsel{grid-column:1 / -1;height:auto;}
+  .od-stats .od-dsel__btn{min-height:46px;border-radius:999px;}
+}
 @media (max-width:768px){
   .od-page{padding:14px;border-radius:16px;}
   .od-f2{grid-template-columns:1fr;}
+  .od-sc{padding:14px 16px 12px;}
+  .od-sc__v{font-size:1.6rem;}
 }
 `;
 
@@ -412,6 +500,19 @@ const IconPrev  = () => (<svg width="16" height="16" {...ico}><polyline points="
 const IconNext  = () => (<svg width="16" height="16" {...ico}><polyline points="9 18 15 12 9 6" /></svg>);
 const IconLast  = () => (<svg width="16" height="16" {...ico}><polyline points="13 17 18 12 13 7" /><polyline points="6 17 11 12 6 7" /></svg>);
 const IconPlus  = () => (<svg width="16" height="16" {...ico} strokeWidth={2.5}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>);
+
+const IconPin = () => (
+  <svg width="16" height="16" {...ico}><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+);
+const IconBox = () => (
+  <svg width="16" height="16" {...ico}>
+    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+    <polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" />
+  </svg>
+);
+const IconCopy = () => (
+  <svg width="16" height="16" {...ico}><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+);
 
 // نص المنتجات لسطر واحد (للتصدير والتفاصيل)
 const itemsText = (o) =>
@@ -587,6 +688,198 @@ function DateSelect({ value, onChange, options, ariaLabel, t }) {
             </button>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+// ── Stats helpers ──────────────────────────────────────────────
+// "Confirmed" = the merchant accepted the order (shipped or delivered)
+const isConfirmed = (o) => o.status === "shipped" || o.status === "delivered";
+
+const calcMetrics = (list) => {
+  const total     = list.length;
+  const confirmed = list.filter(isConfirmed).length;
+  const cancelled = list.filter(o => o.status === "cancelled").length;
+  return { total, confirmed, cancelled, rate: total ? Math.round((confirmed / total) * 100) : 0 };
+};
+
+const SPARK_POINTS = 8;
+const buildSeries = (list, from, to) => {
+  const span = Math.max(1, to - from);
+  const buckets = Array.from({ length: SPARK_POINTS }, () => []);
+  list.forEach(o => {
+    const ts = new Date(o.createdAt).getTime();
+    if (!ts || ts < from || ts >= to) return;
+    const i = Math.min(SPARK_POINTS - 1, Math.floor(((ts - from) / span) * SPARK_POINTS));
+    buckets[i].push(o);
+  });
+  let lastRate = 0;
+  const rate = buckets.map(b => {
+    if (b.length) lastRate = Math.round((b.filter(isConfirmed).length / b.length) * 100);
+    return lastRate;
+  });
+  return {
+    total:     buckets.map(b => b.length),
+    confirmed: buckets.map(b => b.filter(isConfirmed).length),
+    cancelled: buckets.map(b => b.filter(o => o.status === "cancelled").length),
+    rate,
+  };
+};
+
+const pctDelta = (cur, prev) => (prev === 0 ? null : Math.round(((cur - prev) / prev) * 100));
+const fmtSigned = (n, suffix = "") => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}${suffix}`;
+const mkDelta = (n, suffix, goodWhenUp) => {
+  if (n === null) return { text: "—", tone: "flat" };
+  const tone = n === 0 ? "flat" : (n > 0) === goodWhenUp ? "good" : "bad";
+  return { text: fmtSigned(n, suffix), tone };
+};
+
+const normPhone = (p) => String(p || "").replace(/\s/g, "");
+const orderProducts = (o) =>
+  (o.items?.length ? o.items.map(it => it.name) : [o.productId?.name]).filter(Boolean);
+
+// ── Sparkline ──────────────────────────────────────────────────
+function Sparkline({ data, color }) {
+  const W = 120, H = 30, P = 3;
+  const max  = Math.max(...data);
+  const min  = Math.min(...data);
+  const flat = max === min;
+  const pts = data.map((v, i) => [
+    (i / (data.length - 1)) * (W - 2 * P) + P,
+    flat ? H / 2 : H - P - ((v - min) / (max - min)) * (H - 2 * P),
+  ]);
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const cx = (pts[i - 1][0] + pts[i][0]) / 2;
+    d += ` C${cx},${pts[i - 1][1]} ${cx},${pts[i][1]} ${pts[i][0]},${pts[i][1]}`;
+  }
+  return (
+    <svg className="od-sc__spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function StatCard({ label, value, delta, series, color, t }) {
+  return (
+    <div className="od-sc">
+      <p className="od-sc__l">{t(label)}</p>
+      <p className="od-sc__v">{value}</p>
+      <p className={`od-sc__d od-sc__d--${delta ? delta.tone : "flat"}`}>
+        {delta
+          ? <>{delta.text}{delta.text !== "—" && <span className="od-sc__vs"> {t("vs previous")}</span>}</>
+          : t("All time")}
+      </p>
+      <Sparkline data={series} color={color} />
+    </div>
+  );
+}
+
+// ── Filter chips ───────────────────────────────────────────────
+function FilterChip({ label, icon, options, selected, onChange, searchable, t }) {
+  const [pos, setPos] = useState(null);
+  const [q, setQ]     = useState("");
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!pos) return;
+    const close = (e) => {
+      const el = e?.target;
+      if (el && el.closest && el.closest(".od-fpop")) return;
+      setPos(null);
+    };
+    const onDown = (e) => {
+      if (e.target.closest?.(".od-fpop")) return;
+      if (wrapRef.current && wrapRef.current.contains(e.target)) return;
+      setPos(null);
+    };
+    const onKey = (e) => { if (e.key === "Escape") setPos(null); };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [pos]);
+
+  const toggle = () => {
+    if (pos) { setPos(null); return; }
+    const r = wrapRef.current.getBoundingClientRect();
+    setQ("");
+    setPos({ top: r.bottom + 8, left: Math.max(12, Math.min(r.left, window.innerWidth - 276)) });
+  };
+
+  const active     = selected.length > 0;
+  const firstLabel = options.find(o => o.value === selected[0])?.label ?? selected[0];
+  const text       = active
+    ? `${t(label)}: ${firstLabel}${selected.length > 1 ? ` +${selected.length - 1}` : ""}`
+    : t(label);
+
+  const toggleVal = (v) =>
+    onChange(selected.includes(v) ? selected.filter(x => x !== v) : [...selected, v]);
+
+  const needle = q.trim().toLowerCase();
+  const shown  = needle ? options.filter(o => o.label.toLowerCase().includes(needle)) : options;
+
+  return (
+    <div className={`od-fc${active ? " is-on" : ""}${pos ? " is-open" : ""}`} ref={wrapRef}>
+      <button type="button" className="od-fc__main" onClick={toggle} aria-haspopup="listbox" aria-expanded={!!pos}>
+        {active ? icon : <IconPlus />}
+        <span className="od-fc__t">{text}</span>
+      </button>
+      {active && (
+        <button type="button" className="od-fc__x" onClick={() => onChange([])} title={t("Clear")} aria-label={t("Clear")}>
+          <IconX />
+        </button>
+      )}
+
+      {pos && createPortal(
+        <div className="od-fpop" style={{ top: pos.top, left: pos.left }} role="listbox" aria-multiselectable="true">
+          {searchable && (
+            <label className="od-fpop__search">
+              <IconSearch />
+              <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={t("Search")} />
+            </label>
+          )}
+          <div className="od-fpop__list">
+            {shown.length === 0 ? (
+              <div className="od-fpop__empty">{t("No options")}</div>
+            ) : shown.map(o => (
+              <label className="od-fpop__item" key={o.value}>
+                <input type="checkbox" className="od-cb" checked={selected.includes(o.value)} onChange={() => toggleVal(o.value)} />
+                <span className="od-fpop__lbl">{o.label}</span>
+                <span className="od-fpop__n">{o.count}</span>
+              </label>
+            ))}
+          </div>
+          <div className="od-fpop__foot">
+            <button type="button" className="od-fpop__clear" disabled={!active} onClick={() => onChange([])}>
+              {t("Clear")}
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+}
+
+function ToggleChip({ label, icon, on, onToggle, t }) {
+  return (
+    <div className={`od-fc${on ? " is-on" : ""}`}>
+      <button type="button" className="od-fc__main" onClick={onToggle} aria-pressed={on}>
+        {on ? icon : <IconPlus />}
+        <span className="od-fc__t">{t(label)}</span>
+      </button>
+      {on && (
+        <button type="button" className="od-fc__x" onClick={onToggle} title={t("Clear")} aria-label={t("Clear")}>
+          <IconX />
+        </button>
       )}
     </div>
   );
@@ -836,6 +1129,9 @@ const OrdersManagement = () => {
   const [filter,  setFilter]  = useState("all");
   const [period,  setPeriod]  = useState("all");
   const [query,   setQuery]   = useState("");
+  const [wilayas, setWilayas]  = useState([]);      // فلتر الولايات (متعدد)
+  const [prodsSel, setProdsSel] = useState([]);     // فلتر المنتجات (متعدد)
+  const [dupOnly, setDupOnly]  = useState(false);   // الطلبات المكررة (نفس الهاتف)
   const [detail,  setDetail]  = useState(null);   // الطلب المعروض في نافذة التفاصيل
   const [creating, setCreating] = useState(false); // نافذة إنشاء طلب
   const [selected, setSelected] = useState(() => new Set()); // الطلبات المحددة (checkbox)
@@ -891,7 +1187,7 @@ const OrdersManagement = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [creating]);
 
-  useEffect(() => { setPage(1); }, [filter, period, query, pageSize]);
+  useEffect(() => { setPage(1); }, [filter, period, query, pageSize, wilayas, prodsSel, dupOnly]);
 
   if (loading) return (
     <div className="pp-loading">
@@ -908,33 +1204,44 @@ const OrdersManagement = () => {
     </div>
   );
 
-  // فلترة التاريخ
+  // ── الفترة + الفترة السابقة (للمقارنة) ──
+  const now       = Date.now();
   const periodDef = PERIODS.find(p => p.key === period) || PERIODS[0];
-  const dated = periodDef.range
-    ? (() => {
-        const { from, to } = periodDef.range(Date.now());
-        return orders.filter(o => {
-          const ts = new Date(o.createdAt).getTime();
-          return ts >= from && ts < to;
-        });
-      })()
-    : orders;
+  const range     = periodDef.range ? periodDef.range(now) : null;
+  const prevRange = range ? { from: range.from - (range.to - range.from), to: range.from } : null;
+  const inRange   = (list, r) => (r
+    ? list.filter(o => { const ts = new Date(o.createdAt).getTime(); return ts >= r.from && ts < r.to; })
+    : list);
 
-  // عدّادات الفلاتر (حسب الفترة المختارة)
-  const counts = {
-    all:       dated.length,
-    pending:   dated.filter(o => o.status === "pending").length,
-    shipped:   dated.filter(o => o.status === "shipped").length,
-    delivered: dated.filter(o => o.status === "delivered").length,
-    cancelled: dated.filter(o => o.status === "cancelled").length,
-  };
+  // ── الطلبات المكررة: نفس رقم الهاتف في أكثر من طلب ──
+  const phoneCount = {};
+  orders.forEach(o => { const p = normPhone(o.phone); if (p) phoneCount[p] = (phoneCount[p] || 0) + 1; });
+  const isDup = (o) => (phoneCount[normPhone(o.phone)] || 0) > 1;
 
-  // فلترة + بحث
+  // ── خيارات الفلاتر ──
+  const wilayaMap = new Map();
+  const productMap = new Map();
+  orders.forEach(o => {
+    if (o.shippingCity) wilayaMap.set(o.shippingCity, (wilayaMap.get(o.shippingCity) || 0) + 1);
+    new Set(orderProducts(o)).forEach(n => productMap.set(n, (productMap.get(n) || 0) + 1));
+  });
+  const byCountThenLabel = (a, b) => b.count - a.count || a.label.localeCompare(b.label);
+  const wilayaOpts = [...wilayaMap.entries()]
+    .map(([value, count]) => ({ value, count, label: getCityLabel(value, lang) }))
+    .sort(byCountThenLabel);
+  const productOpts = [...productMap.entries()]
+    .map(([value, count]) => ({ value, count, label: value }))
+    .sort(byCountThenLabel);
+
+  // ── فلترة: ولاية + منتج + مكرر + بحث ──
   const q = query.trim().toLowerCase();
-  const visible = dated.filter(o => {
-    if (filter !== "all" && o.status !== filter) return false;
+  const matchesFilters = (o) => {
+    if (wilayas.length  && !wilayas.includes(o.shippingCity)) return false;
+    if (prodsSel.length && !orderProducts(o).some(n => prodsSel.includes(n))) return false;
+    if (dupOnly && !isDup(o)) return false;
     if (!q) return true;
     const hay = [
+      orderNo(o),
       o.customerName,
       o.phone,
       o.shippingCity,
@@ -943,7 +1250,45 @@ const OrdersManagement = () => {
       ...(o.items || []).map(it => it.name),
     ].filter(Boolean).join(" ").toLowerCase();
     return hay.includes(q);
-  });
+  };
+
+  const scoped     = inRange(orders, range).filter(matchesFilters);
+  const prevScoped = prevRange ? inRange(orders, prevRange).filter(matchesFilters) : [];
+
+  // عدّادات التبويبات (حسب الفترة والفلاتر)
+  const counts = {
+    all:       scoped.length,
+    pending:   scoped.filter(o => o.status === "pending").length,
+    shipped:   scoped.filter(o => o.status === "shipped").length,
+    delivered: scoped.filter(o => o.status === "delivered").length,
+    cancelled: scoped.filter(o => o.status === "cancelled").length,
+  };
+  const visible = filter === "all" ? scoped : scoped.filter(o => o.status === filter);
+
+  // ── بطاقات الإحصائيات ──
+  const cur  = calcMetrics(scoped);
+  const prev = calcMetrics(prevScoped);
+  const hasPrev = !!range && prev.total > 0;
+  const seriesFrom = range
+    ? range.from
+    : scoped.reduce((m, o) => Math.min(m, new Date(o.createdAt).getTime() || m), now - 7 * 86400000);
+  const seriesTo = Math.min(range ? range.to : now + 1, now + 1);
+  const series   = buildSeries(scoped, seriesFrom, seriesTo);
+  const dOf = (fn) => (range ? fn() : null);
+
+  const statCards = [
+    { key: "total",     label: "Orders",            value: String(cur.total),     color: "#894bf4", series: series.total,
+      delta: dOf(() => mkDelta(pctDelta(cur.total, prev.total), "%", true)) },
+    { key: "confirmed", label: "Confirmed",         value: String(cur.confirmed), color: "#894bf4", series: series.confirmed,
+      delta: dOf(() => mkDelta(pctDelta(cur.confirmed, prev.confirmed), "%", true)) },
+    { key: "rate",      label: "Confirmation rate", value: `${cur.rate}%`,        color: "#894bf4", series: series.rate,
+      delta: dOf(() => mkDelta(hasPrev ? cur.rate - prev.rate : null, "%", true)) },
+    { key: "cancelled", label: "Cancelled",         value: String(cur.cancelled), color: "#c4b5fd", series: series.cancelled,
+      delta: dOf(() => mkDelta(hasPrev ? cur.cancelled - prev.cancelled : null, "", false)) },
+  ];
+
+  const hasFilters = wilayas.length > 0 || prodsSel.length > 0 || dupOnly;
+  const clearAll   = () => { setWilayas([]); setProdsSel([]); setDupOnly(false); };
 
   // ترقيم الصفحات
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
@@ -1000,10 +1345,7 @@ const OrdersManagement = () => {
 
       {/* ══ HEADER ══ */}
       <div className="od-head">
-        <div>
-          <h1 className="od-title">{t("Orders")}</h1>
-          <p className="od-sub">{t("Track and manage your store orders.")}</p>
-        </div>
+        <h1 className="od-title">{t("Orders")}</h1>
         <div className="od-hact">
           <button className="od-circ" onClick={fetchOrders} title={t("Refresh")} aria-label={t("Refresh")}>
             <IconRefresh />
@@ -1018,22 +1360,24 @@ const OrdersManagement = () => {
         </div>
       </div>
 
-      {/* ══ STATUS CHIPS + DATE FILTER (right, under Create Order) ══ */}
-      <div className="od-fbar">
-        <div className="od-chips" role="tablist" aria-label={t("Filter by status")}>
-          {FILTERS.map(f => (
-            <button
-              key={f.key}
-              role="tab"
-              aria-selected={filter === f.key}
-              className={`od-chip${filter === f.key ? " is-on" : ""}`}
-              onClick={() => setFilter(f.key)}
-            >
-              {t(f.label)}
-              <span className="od-chip__n">{counts[f.key]}</span>
-            </button>
-          ))}
-        </div>
+      {/* ══ STATUS PILLS ══ */}
+      <div className="od-chips" role="tablist" aria-label={t("Filter by status")}>
+        {FILTERS.map(f => (
+          <button
+            key={f.key}
+            role="tab"
+            aria-selected={filter === f.key}
+            className={`od-chip${filter === f.key ? " is-on" : ""}`}
+            onClick={() => setFilter(f.key)}
+          >
+            {t(f.label)}
+            <span className="od-chip__n">{counts[f.key]}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* ══ STAT CARDS ══ */}
+      <div className="od-stats">
         <DateSelect
           value={period}
           onChange={setPeriod}
@@ -1041,6 +1385,9 @@ const OrdersManagement = () => {
           ariaLabel={t("Filter by date")}
           t={t}
         />
+        {statCards.map(s => (
+          <StatCard key={s.key} label={s.label} value={s.value} delta={s.delta} series={s.series} color={s.color} t={t} />
+        ))}
       </div>
 
       {/* ══ SEARCH ══ */}
@@ -1050,9 +1397,19 @@ const OrdersManagement = () => {
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder={t("Search by customer, phone, product or wilaya")}
+          placeholder={t("Search by order number, customer, phone or product")}
         />
       </label>
+
+      {/* ══ FILTER CHIPS ══ */}
+      <div className="od-frow">
+        <FilterChip label="Wilaya"  icon={<IconPin />} options={wilayaOpts}  selected={wilayas}  onChange={setWilayas}  searchable t={t} />
+        <FilterChip label="Product" icon={<IconBox />} options={productOpts} selected={prodsSel} onChange={setProdsSel} searchable t={t} />
+        <ToggleChip label="Duplicates" icon={<IconCopy />} on={dupOnly} onToggle={() => setDupOnly(v => !v)} t={t} />
+        {hasFilters && (
+          <button type="button" className="od-clearall" onClick={clearAll}>{t("Clear all")}</button>
+        )}
+      </div>
 
       {/* ══ TABLE ══ */}
       <div className="od-card">
