@@ -160,22 +160,6 @@ const ovStyles = `
 .ov-eye--on,.ov-eye--on:hover{background:#894bf4;color:#fff;}
 
 .ov-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}
-.ov-pills{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:4;}
-.ov-pill{
-  display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 8px 0 16px;
-  border:1px solid rgba(255,255,255,.9);border-radius:999px;background:#fff;
-  box-shadow:0 2px 10px rgba(137,75,244,.10);
-  font-family:inherit;font-size:.85rem;font-weight:600;color:#374151;cursor:pointer;
-  transition:box-shadow .15s,color .15s;
-}
-.ov-pill:hover{color:#894bf4;box-shadow:0 4px 16px rgba(137,75,244,.18);}
-.ov-pill:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
-.ov-pill__dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;}
-.ov-pill__n{
-  min-width:24px;height:24px;padding:0 7px;border-radius:999px;
-  display:inline-flex;align-items:center;justify-content:center;
-  background:#f4f1fe;color:#894bf4;font-size:.75rem;font-weight:700;
-}
 .ov-stat{
   background:#fff;border:1px solid rgba(255,255,255,.9);border-radius:22px;
   box-shadow:0 2px 10px rgba(137,75,244,.08);
@@ -299,13 +283,12 @@ function bucketIndex(buckets, ts) {
 }
 
 function summarise(orders, from, to) {
-  const s = { orders: 0, pending: 0, shipped: 0, cancelled: 0, delivered: 0, sales: 0 };
+  const s = { orders: 0, pending: 0, cancelled: 0, delivered: 0, sales: 0 };
   for (const o of orders) {
     const t = new Date(o.createdAt).getTime();
     if (t < from || t >= to) continue;
     s.orders += 1;
     if (o.status === "pending")   s.pending += 1;
-    if (o.status === "shipped")   s.shipped += 1;
     if (o.status === "cancelled") s.cancelled += 1;
     if (o.status === "delivered") { s.delivered += 1; s.sales += o.totalPrice || 0; }
   }
@@ -395,14 +378,6 @@ const TONES = {
   pending:   { bg: "#FAEEDA", fg: "#854F0B", spark: "#EF9F27", icon: <IconClock /> },
   cancelled: { bg: "#FBEAF0", fg: "#993556", spark: "#D4537E", icon: <IconXCircle /> },
 };
-
-const PILLS = [
-  { key: "all",       label: "All",       color: null,      count: (c) => c.orders },
-  { key: "pending",   label: "Pending",   color: "#f59e0b", count: (c) => c.pending },
-  { key: "shipped",   label: "Shipped",   color: "#3b82f6", count: (c) => c.shipped },
-  { key: "delivered", label: "Delivered", color: "#10b981", count: (c) => c.delivered },
-  { key: "cancelled", label: "Cancelled", color: "#ef4444", count: (c) => c.cancelled },
-];
 
 // ── Sparkline ─────────────────────────────────────────────
 function Sparkline({ data, color }) {
@@ -759,9 +734,9 @@ function OverviewPage() {
   }, [hidden]);
 
   useEffect(() => {
-    if (!document.getElementById("ov-styles-v3")) {
+    if (!document.getElementById("ov-styles-v5")) {
       const style = document.createElement("style");
-      style.id = "ov-styles-v3";
+      style.id = "ov-styles-v5";
       style.textContent = ovStyles;
       document.head.appendChild(style);
     }
@@ -877,21 +852,6 @@ function OverviewPage() {
             )}
           </button>
         </div>
-      </div>
-
-      <div className="ov-pills">
-        {PILLS.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            className="ov-pill"
-            onClick={() => navigate(p.key === "all" ? "/dashboard/orders" : `/dashboard/orders?status=${p.key}`)}
-          >
-            {p.color && <i className="ov-pill__dot" style={{ background: p.color }} />}
-            {tr(p.label)}
-            <span className="ov-pill__n"><span className="ov-num">{hidden ? MASK : p.count(cur)}</span></span>
-          </button>
-        ))}
       </div>
 
       <div className="ov-stats">
