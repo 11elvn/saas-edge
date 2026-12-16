@@ -95,6 +95,8 @@ const ovStyles = `
   border:1px solid rgba(255,255,255,.9);
   background:
     radial-gradient(520px 340px at 92% -6%, rgba(167,139,250,.55), transparent 70%),
+    radial-gradient(420px 300px at 6% 2%, rgba(251,207,232,.45), transparent 70%),
+    radial-gradient(380px 280px at 100% 72%, rgba(186,230,253,.45), transparent 70%),
     radial-gradient(460px 360px at -4% 105%, rgba(196,181,253,.5), transparent 70%),
     radial-gradient(380px 260px at 55% 48%, rgba(221,214,254,.45), transparent 70%),
     #faf7ff;
@@ -158,13 +160,32 @@ const ovStyles = `
 .ov-eye--on,.ov-eye--on:hover{background:#894bf4;color:#fff;}
 
 .ov-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}
-.ov-stat{
-  background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.85);border-radius:16px;
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  box-shadow:0 4px 20px rgba(137,75,244,.07);
-  padding:18px 20px;display:flex;flex-direction:column;gap:8px;min-width:0;
+.ov-pills{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:4;}
+.ov-pill{
+  display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 8px 0 16px;
+  border:1px solid rgba(255,255,255,.9);border-radius:999px;background:#fff;
+  box-shadow:0 2px 10px rgba(137,75,244,.10);
+  font-family:inherit;font-size:.85rem;font-weight:600;color:#374151;cursor:pointer;
+  transition:box-shadow .15s,color .15s;
 }
-.ov-stat__label{font-size:.8rem;color:#6b7280;font-weight:500;}
+.ov-pill:hover{color:#894bf4;box-shadow:0 4px 16px rgba(137,75,244,.18);}
+.ov-pill:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
+.ov-pill__dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;}
+.ov-pill__n{
+  min-width:24px;height:24px;padding:0 7px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:#f4f1fe;color:#894bf4;font-size:.75rem;font-weight:700;
+}
+.ov-stat{
+  background:#fff;border:1px solid rgba(255,255,255,.9);border-radius:22px;
+  box-shadow:0 2px 10px rgba(137,75,244,.08);
+  padding:18px 20px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;
+}
+.ov-stat__top{display:flex;align-items:center;gap:8px;}
+.ov-stat__ic{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.ov-stat__ic svg{width:15px;height:15px;}
+.ov-spark{display:block;width:100%;height:30px;margin-top:auto;}
+.ov-stat__label{font-size:.85rem;color:#6b7280;font-weight:500;}
 .ov-stat__value{font-size:1.75rem;font-weight:700;color:#111827;line-height:1.1;white-space:nowrap;}
 .ov-stat__unit{font-size:.8rem;font-weight:600;color:#9ca3af;margin-inline-start:4px;}
 .ov-stat__foot{display:flex;align-items:center;gap:6px;font-size:.74rem;color:#9ca3af;flex-wrap:wrap;}
@@ -178,10 +199,9 @@ const ovStyles = `
 
 .ov-main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:stretch;}
 .ov-card{
-  background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.85);border-radius:16px;
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  box-shadow:0 4px 20px rgba(137,75,244,.07);
-  padding:16px 18px;display:flex;flex-direction:column;min-width:0;
+  background:#fff;border:1px solid rgba(255,255,255,.9);border-radius:22px;
+  box-shadow:0 2px 10px rgba(137,75,244,.08);
+  padding:18px 20px;display:flex;flex-direction:column;min-width:0;
 }
 .ov-card__head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;}
 .ov-card__title{font-size:.82rem;font-weight:500;color:#6b7280;margin-bottom:4px;}
@@ -264,7 +284,7 @@ function buildBuckets(period, nowMs) {
     const label = period.step === HOUR
       ? `${pad(cur.getHours())}:00`
       : `${cur.getDate()}/${cur.getMonth() + 1}`;
-    buckets.push({ start, label, sales: 0, orders: 0, future: start > nowMs });
+    buckets.push({ start, label, sales: 0, orders: 0, pending: 0, cancelled: 0, future: start > nowMs });
     cur = period.step === HOUR ? new Date(start + HOUR) : addDays(cur, 1);
   }
   return { buckets, from, to };
@@ -279,12 +299,13 @@ function bucketIndex(buckets, ts) {
 }
 
 function summarise(orders, from, to) {
-  const s = { orders: 0, pending: 0, cancelled: 0, delivered: 0, sales: 0 };
+  const s = { orders: 0, pending: 0, shipped: 0, cancelled: 0, delivered: 0, sales: 0 };
   for (const o of orders) {
     const t = new Date(o.createdAt).getTime();
     if (t < from || t >= to) continue;
     s.orders += 1;
     if (o.status === "pending")   s.pending += 1;
+    if (o.status === "shipped")   s.shipped += 1;
     if (o.status === "cancelled") s.cancelled += 1;
     if (o.status === "delivered") { s.delivered += 1; s.sales += o.totalPrice || 0; }
   }
@@ -353,11 +374,67 @@ function monotonePath(pts) {
   return d;
 }
 
+// ── Icons + tones (color encodes meaning) ─────────────────
+const ico = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", viewBox: "0 0 24 24" };
+const IconCart = () => (
+  <svg width="16" height="16" {...ico}><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" /></svg>
+);
+const IconWallet = () => (
+  <svg width="16" height="16" {...ico}><path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4" /><path d="M4 6v12c0 1.1.9 2 2 2h14v-4" /><path d="M18 12a2 2 0 0 0 0 4h4v-4z" /></svg>
+);
+const IconClock = () => (
+  <svg width="16" height="16" {...ico}><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>
+);
+const IconXCircle = () => (
+  <svg width="16" height="16" {...ico}><circle cx="12" cy="12" r="9" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+);
+
+const TONES = {
+  orders:    { bg: "#EEEDFE", fg: "#534AB7", spark: "#7F77DD", icon: <IconCart /> },
+  sales:     { bg: "#EAF3DE", fg: "#3B6D11", spark: "#639922", icon: <IconWallet /> },
+  pending:   { bg: "#FAEEDA", fg: "#854F0B", spark: "#EF9F27", icon: <IconClock /> },
+  cancelled: { bg: "#FBEAF0", fg: "#993556", spark: "#D4537E", icon: <IconXCircle /> },
+};
+
+const PILLS = [
+  { key: "all",       label: "All",       color: null,      count: (c) => c.orders },
+  { key: "pending",   label: "Pending",   color: "#f59e0b", count: (c) => c.pending },
+  { key: "shipped",   label: "Shipped",   color: "#3b82f6", count: (c) => c.shipped },
+  { key: "delivered", label: "Delivered", color: "#10b981", count: (c) => c.delivered },
+  { key: "cancelled", label: "Cancelled", color: "#ef4444", count: (c) => c.cancelled },
+];
+
+// ── Sparkline ─────────────────────────────────────────────
+function Sparkline({ data, color }) {
+  const vals = data.length < 2 ? [data[0] || 0, data[0] || 0] : data;
+  const W = 120, H = 30, P = 3;
+  const max  = Math.max(...vals);
+  const min  = Math.min(...vals);
+  const flat = max === min;
+  const pts = vals.map((v, i) => [
+    (i / (vals.length - 1)) * (W - 2 * P) + P,
+    flat ? H / 2 : H - P - ((v - min) / (max - min)) * (H - 2 * P),
+  ]);
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const cx = (pts[i - 1][0] + pts[i][0]) / 2;
+    d += ` C${cx},${pts[i - 1][1]} ${cx},${pts[i][1]} ${pts[i][0]},${pts[i][1]}`;
+  }
+  return (
+    <svg className="ov-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 // ── Stat Card ─────────────────────────────────────────────
-function StatCard({ label, value, unit, delta, note, hidden }) {
+function StatCard({ label, value, unit, delta, note, hidden, tone, series }) {
   return (
     <div className="ov-stat">
-      <span className="ov-stat__label">{label}</span>
+      <div className="ov-stat__top">
+        <span className="ov-stat__ic" style={{ background: tone.bg, color: tone.fg }}>{tone.icon}</span>
+        <span className="ov-stat__label">{label}</span>
+      </div>
       <span className="ov-stat__value">
         <span className="ov-num">{hidden ? MASK : value}</span>
         {unit && !hidden && <span className="ov-stat__unit">{unit}</span>}
@@ -371,6 +448,7 @@ function StatCard({ label, value, unit, delta, note, hidden }) {
         )}
         <span>{note}</span>
       </div>
+      {hidden ? <div className="ov-spark" /> : <Sparkline data={series} color={tone.spark} />}
     </div>
   );
 }
@@ -614,8 +692,6 @@ function PeriodSelect({ value, onChange, options, ariaLabel, tr }) {
   }, [open]);
 
   const current = options.find((o) => o.key === value) || options[0];
-  const ico = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", viewBox: "0 0 24 24" };
-
   return (
     <div className={`ov-select${open ? " is-open" : ""}`} ref={ref}>
       <button
@@ -683,9 +759,9 @@ function OverviewPage() {
   }, [hidden]);
 
   useEffect(() => {
-    if (!document.getElementById("ov-styles-v2")) {
+    if (!document.getElementById("ov-styles-v3")) {
       const style = document.createElement("style");
-      style.id = "ov-styles-v2";
+      style.id = "ov-styles-v3";
       style.textContent = ovStyles;
       document.head.appendChild(style);
     }
@@ -720,6 +796,8 @@ function OverviewPage() {
       if (t < from || t >= to) continue;
       const b = buckets[bucketIndex(buckets, t)];
       b.orders += 1;
+      if (o.status === "pending")   b.pending += 1;
+      if (o.status === "cancelled") b.cancelled += 1;
       if (o.status === "delivered") b.sales += o.totalPrice || 0;
     }
 
@@ -754,6 +832,13 @@ function OverviewPage() {
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const dateText = new Date(now).toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
   const cancelRate = cur.orders > 0 ? Math.round((cur.cancelled / cur.orders) * 100) : 0;
+  const live   = buckets.filter((b) => !b.future);
+  const series = {
+    orders:    live.map((b) => b.orders),
+    sales:     live.map((b) => b.sales),
+    pending:   live.map((b) => b.pending),
+    cancelled: live.map((b) => b.cancelled),
+  };
 
   return (
     <div className="ov-page" dir="ltr">
@@ -794,9 +879,26 @@ function OverviewPage() {
         </div>
       </div>
 
+      <div className="ov-pills">
+        {PILLS.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            className="ov-pill"
+            onClick={() => navigate(p.key === "all" ? "/dashboard/orders" : `/dashboard/orders?status=${p.key}`)}
+          >
+            {p.color && <i className="ov-pill__dot" style={{ background: p.color }} />}
+            {tr(p.label)}
+            <span className="ov-pill__n"><span className="ov-num">{hidden ? MASK : p.count(cur)}</span></span>
+          </button>
+        ))}
+      </div>
+
       <div className="ov-stats">
         <StatCard
           hidden={hidden}
+          tone={TONES.orders}
+          series={series.orders}
           label="Orders"
           value={cur.orders}
           delta={makeDelta(cur.orders, prev.orders)}
@@ -804,6 +906,8 @@ function OverviewPage() {
         />
         <StatCard
           hidden={hidden}
+          tone={TONES.sales}
+          series={series.sales}
           label="Sales"
           value={fmt(cur.sales)}
           unit="DA"
@@ -812,6 +916,8 @@ function OverviewPage() {
         />
         <StatCard
           hidden={hidden}
+          tone={TONES.pending}
+          series={series.pending}
           label="Processing"
           value={cur.pending}
           delta={makeDelta(cur.pending, prev.pending)}
@@ -819,6 +925,8 @@ function OverviewPage() {
         />
         <StatCard
           hidden={hidden}
+          tone={TONES.cancelled}
+          series={series.cancelled}
           label="Cancelled"
           value={cur.cancelled}
           delta={makeDelta(cur.cancelled, prev.cancelled, true)}

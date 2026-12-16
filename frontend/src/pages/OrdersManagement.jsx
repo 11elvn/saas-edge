@@ -1325,7 +1325,11 @@ const OrdersManagement = () => {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState("");
   const [notif,   setNotif]   = useState(null);
-  const [statusSel, setStatusSel] = useState([]);   // فلتر الحالة (متعدد) — مشترك بين التبويبات والشريحة
+  // فلتر الحالة (متعدد) — مشترك بين التبويبات والشريحة، ويقبل ?status= من رابط الداشبورد
+  const [statusSel, setStatusSel] = useState(() => {
+    const s = new URLSearchParams(window.location.search).get("status");
+    return STATUS_CONFIG[s] ? [s] : [];
+  });
   const [period,  setPeriod]  = useState("all");
   const [query,   setQuery]   = useState("");
   const [wilayas, setWilayas]  = useState([]);      // فلتر الولايات (متعدد)
