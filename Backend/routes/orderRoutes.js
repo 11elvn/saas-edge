@@ -1,4 +1,5 @@
 const express = require("express");
+const jwt     = require("jsonwebtoken");
 const router = express.Router();
 
 const Order   = require("../models/Order");
@@ -26,6 +27,7 @@ router.post("/create", async (req, res) => {
       address,
       municipality,
       note,
+      deliveryType,    // ✦ "home" | "stopdesk" — أي قيمة أخرى كتتحول لـ "home"
       // ✦ shippingPrice ماعادش كيتقرا من req.body — كنحسبوه سيرفر-سايد ديما من
       // shippingCity (شوف تحت). كان قبل أي حد يقدر يبعت shippingPrice: 0 أو حتى
       // رقم سالب مباشرة للـ API ويلاعب فـ totalPrice (نفس المشكل اللي تصلح
@@ -113,6 +115,22 @@ router.post("/create", async (req, res) => {
       });
     }
 
+    // ✦ نوع التوصيل — whitelist
+    const resolvedDeliveryType = deliveryType === "stopdesk" ? "stopdesk" : "home";
+
+    // ✦ مصدر الطلب: "dashboard" كيتقبل غير إلا كان التوكن ديال صاحب نفس المتجر
+    let createdVia = "store";
+    if (req.body.createdVia === "dashboard") {
+      try {
+        const h = req.header("Authorization");
+        if (h && h.startsWith("Bearer ")) {
+          const decoded    = jwt.verify(h.split(" ")[1], process.env.JWT_SECRET);
+          const ownerStore = await Store.findOne({ owner: decoded.id });
+          if (ownerStore && ownerStore._id.toString() === storeId.toString()) createdVia = "dashboard";
+        }
+      } catch { /* توكن غير صالح → نعتبروه طلب عادي من المتجر */ }
+    }
+
     // ✦ السعر الإجمالي كيتحسب هنا برك، من أسعار المنتجات الحقيقية فالداتابيز — ماشي من رقم جاي من الفرونت
     const itemsTotal = builtItems.reduce((sum, it) => sum + it.price * it.quantity, 0);
     const finalShippingPrice = resolvedShippingPrice;
@@ -130,6 +148,8 @@ router.post("/create", async (req, res) => {
         address:       address || "",
         municipality:  municipality || "",
         note:          note || "",
+        deliveryType:  resolvedDeliveryType,
+        createdVia,
         shippingCity,
         shippingPrice: finalShippingPrice,
         totalPrice:    computedTotal,
@@ -264,6 +284,11 @@ router.put("/update-status/:id", auth, async (req, res) => {
       );
     }
 
+    // ✦ التأكيد = الانتقال من pending إلى shipped: نسجلو شكون أكد الطلب
+    if (order.status === "pending" && status === "shipped") {
+      order.confirmedBy = order.assignee || "Owner";
+    }
+
     order.status = status;
     await order.save();
 
@@ -274,6 +299,98 @@ router.put("/update-status/:id", auth, async (req, res) => {
 
   } catch (error) {
     console.error("Error updating order status:", error.message);
+    res.status(500).json({ message: "خطأ في السيرفر ❌" });
+  }
+});
+
+// =============================
+// ASSIGN ORDER (Protected)
+// =============================
+router.put("/assign/:id", auth, async (req, res) => {
+  try {
+    const raw = typeof req.body.assignee === "string" ? req.body.assignee.trim() : "";
+
+    const store = await Store.findOne({ owner: req.user.id }).select("+teamMembers");
+    if (!store) return res.status(404).json({ message: "المتجر غير موجود ❌" });
+
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ message: "الطلب غير موجود ❌" });
+    if (order.storeId.toString() !== store._id.toString()) {
+      return res.status(403).json({ message: "غير مصرح لك بهذا الإجراء ⛔" });
+    }
+
+    let name = "";
+    if (raw) {
+      const member = (store.teamMembers || []).find(m => m.name.toLowerCase() === raw.toLowerCase());
+      if (!member) return res.status(400).json({ message: "هذا العضو غير موجود في الفريق ❌" });
+      name = member.name;
+    }
+
+    order.assignee = name;
+    await order.save();
+
+    res.status(200).json({ message: "تم تعيين المسؤول ✅", order });
+  } catch (error) {
+    console.error("Error assigning order:", error.message);
+    res.status(500).json({ message: "خطأ في السيرفر ❌" });
+  }
+});
+
+// =============================
+// TEAM MEMBERS (Protected)
+// =============================
+const MAX_TEAM = 20;
+
+router.get("/team", auth, async (req, res) => {
+  try {
+    const store = await Store.findOne({ owner: req.user.id }).select("+teamMembers");
+    if (!store) return res.status(404).json({ message: "المتجر غير موجود ❌" });
+    res.status(200).json(store.teamMembers || []);
+  } catch (error) {
+    console.error("Error fetching team:", error.message);
+    res.status(500).json({ message: "خطأ في السيرفر ❌" });
+  }
+});
+
+router.post("/team", auth, async (req, res) => {
+  try {
+    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+    if (!name || name.length > 40) {
+      return res.status(400).json({ message: "اسم العضو غير صالح ❌" });
+    }
+
+    const store = await Store.findOne({ owner: req.user.id }).select("+teamMembers");
+    if (!store) return res.status(404).json({ message: "المتجر غير موجود ❌" });
+
+    const members = store.teamMembers || [];
+    if (members.length >= MAX_TEAM) {
+      return res.status(400).json({ message: "وصلت للحد الأقصى من الأعضاء ❌" });
+    }
+    if (members.some(m => m.name.toLowerCase() === name.toLowerCase())) {
+      return res.status(400).json({ message: "هذا العضو موجود مسبقاً ❌" });
+    }
+
+    store.teamMembers.push({ name });
+    await store.save();
+
+    res.status(201).json(store.teamMembers);
+  } catch (error) {
+    console.error("Error adding team member:", error.message);
+    res.status(500).json({ message: "خطأ في السيرفر ❌" });
+  }
+});
+
+router.delete("/team/:memberId", auth, async (req, res) => {
+  try {
+    const store = await Store.findOne({ owner: req.user.id }).select("+teamMembers");
+    if (!store) return res.status(404).json({ message: "المتجر غير موجود ❌" });
+
+    store.teamMembers = (store.teamMembers || []).filter(m => m._id.toString() !== req.params.memberId);
+    await store.save();
+
+    res.status(200).json(store.teamMembers);
+  } catch (error) {
+    console.error("Error removing team member:", error.message);
     res.status(500).json({ message: "خطأ في السيرفر ❌" });
   }
 });

@@ -72,6 +72,30 @@ const orderSchema = new mongoose.Schema({
     // تم إضافة "delivered" هنا لتفادي خطأ الـ ValidationError والـ 500
     enum: ["pending", "shipped", "delivered", "cancelled"], 
     default: "pending"
+  },
+  // ✦ نوع التوصيل: للمنزل (home) أو للمكتب (stopdesk)
+  deliveryType: {
+    type: String,
+    enum: ["home", "stopdesk"],
+    default: "home"
+  },
+  // ✦ مصدر الطلب: "store" = من المتجر العام، "dashboard" = طلب يدوي من لوحة التاجر
+  createdVia: {
+    type: String,
+    enum: ["store", "dashboard"],
+    default: "store"
+  },
+  // ✦ المسؤول عن الطلب (اسم عضو من فريق المتجر) — فارغ = غير معيّن
+  assignee: {
+    type: String,
+    default: "",
+    trim: true
+  },
+  // ✦ من أكّد الطلب — يتسجل وقت الانتقال من pending إلى shipped
+  confirmedBy: {
+    type: String,
+    default: "",
+    trim: true
   }
 }, { timestamps: true }); // توليد createdAt و updatedAt تلقائياً لتسهيل الترتيب
 

@@ -1,7 +1,8 @@
 // ============================================================
 // 📁 pages/OrdersManagement.jsx — Orders (Design 1: stat cards + filter pills)
 // Status pills + stat cards (with sparklines + period comparison) + search
-// + attribute filter chips (Wilaya / Product / Duplicates) + table
+// + filter chips (Status / Date / Wilaya / Product / Assignee / Confirmed by / Delivery type / Duplicates / Created via)
+// + Export + team assignment + table
 // + Create Order (manual order from the merchant dashboard)
 // ============================================================
 import { useState, useEffect, useRef } from "react";
@@ -20,6 +21,10 @@ const STATUS_CONFIG = {
   delivered: { label: "Delivered",   color: "#10b981", bg: "#f0fdf4", border: "#bbf7d0" },
   cancelled: { label: "Cancelled",       color: "#ef4444", bg: "#fef2f2", border: "#fecaca" },
 };
+
+const DELIVERY_TYPES = { home: "Home delivery", stopdesk: "Stopdesk" };
+const CREATED_VIA    = { store: "Store", dashboard: "Dashboard" };
+const NONE           = "__none__"; // قيمة فلتر = بلا مسؤول / غير مؤكد
 
 const FILTERS = [
   { key: "all",       label: "All"       },
@@ -218,6 +223,8 @@ const CSS = `
   display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
 }
 .od-fc__x:hover{background:rgba(137,75,244,.14);}
+.od-export{margin-left:auto;gap:8px;padding:0 16px;font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;}
+.od-export:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
 .od-clearall{
   border:none;background:none;padding:0 6px;height:40px;
   font-family:inherit;font-size:.85rem;font-weight:600;color:#894bf4;cursor:pointer;
@@ -266,10 +273,10 @@ const CSS = `
   box-shadow:0 4px 20px rgba(137,75,244,.07);overflow:hidden;
 }
 .od-scroll{overflow-x:auto;}
-.od-grid{min-width:1000px;}
+.od-grid{min-width:1220px;}
 .od-row{
   position:relative;
-  display:grid;grid-template-columns:34px 1.1fr 1.2fr 1.4fr 1.5fr 1.3fr .8fr .9fr;
+  display:grid;grid-template-columns:34px 1.05fr 1.15fr 1.35fr 1.35fr 1.25fr 1.1fr 1.1fr .9fr;
   gap:12px;align-items:center;padding:12px 18px;font-size:.84rem;
 }
 .od-row + .od-row{border-top:1px solid #f1ecfd;}
@@ -319,9 +326,39 @@ const CSS = `
 .od-smenu button:hover{background:#f4f1fe;color:#894bf4;}
 .od-smenu button i{width:7px;height:7px;border-radius:50%;display:inline-block;}
 .od-asg{
-  width:34px;height:34px;border-radius:50%;border:1px solid #ebe7f7;background:#fff;color:#9ca3af;
-  display:flex;align-items:center;justify-content:center;
+  width:34px;height:34px;border-radius:50%;border:1px dashed #c4b5fd;background:#fff;color:#9ca3af;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+  transition:color .15s,border-color .15s,background .15s;
 }
+.od-asg:hover{color:#894bf4;border-color:#894bf4;background:#f4f1fe;}
+.od-asg:focus-visible,.od-asg-btn:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
+.od-asg-btn{
+  display:inline-flex;align-items:center;gap:8px;max-width:100%;min-width:0;
+  border:none;background:none;padding:0;font-family:inherit;font-size:.84rem;font-weight:600;color:#111827;cursor:pointer;
+}
+.od-asg-btn:hover{color:#894bf4;}
+.od-cby{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-width:0;font-size:.84rem;font-weight:600;color:#111827;}
+.od-asg-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.od-dash{color:#c9c4d9;}
+.od-av-sm{
+  width:28px;height:28px;border-radius:50%;flex-shrink:0;background:#ede9ff;color:#894bf4;
+  font-size:.7rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;
+}
+.od-amenu{min-width:220px;max-width:260px;}
+.od-amenu__row{display:flex;align-items:center;gap:2px;}
+.od-amenu__row > button:first-child{flex:1;min-width:0;}
+.od-amenu .is-on{background:#f4f1fe;color:#894bf4;}
+.od-amenu .od-amenu__x{width:28px;height:28px;padding:0;justify-content:center;flex-shrink:0;color:#9ca3af;}
+.od-amenu .od-amenu__x:hover{background:#fef2f2;color:#ef4444;}
+.od-amenu__empty{margin:0;padding:8px 14px;font-size:.78rem;color:#9ca3af;}
+.od-amenu__add{display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:8px;border-top:1px solid #f1ecfd;}
+.od-amenu__add input{
+  flex:1;min-width:0;height:34px;padding:0 12px;border:1px solid #ebe7f7;border-radius:999px;outline:none;
+  font-family:inherit;font-size:.8rem;color:#111827;
+}
+.od-amenu__add input:focus{border-color:#894bf4;box-shadow:0 0 0 2px rgba(137,75,244,.18);}
+.od-amenu .od-amenu__go{width:34px;height:34px;padding:0;justify-content:center;flex-shrink:0;background:#894bf4;color:#fff;}
+.od-amenu .od-amenu__go:hover{background:#7c3aed;color:#fff;}
 .od-total{text-align:right;font-weight:700;color:#111827;white-space:nowrap;}
 .od-hov{
   position:absolute;right:10px;top:50%;transform:translateY(-50%);
@@ -501,6 +538,18 @@ const IconNext  = () => (<svg width="16" height="16" {...ico}><polyline points="
 const IconLast  = () => (<svg width="16" height="16" {...ico}><polyline points="13 17 18 12 13 7" /><polyline points="6 17 11 12 6 7" /></svg>);
 const IconPlus  = () => (<svg width="16" height="16" {...ico} strokeWidth={2.5}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>);
 
+const IconUser = () => (
+  <svg width="16" height="16" {...ico}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+);
+const IconMonitor = () => (
+  <svg width="16" height="16" {...ico}><rect x="2" y="3" width="20" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" /></svg>
+);
+const IconTag = () => (
+  <svg width="16" height="16" {...ico}><circle cx="12" cy="12" r="9" /><polyline points="8 12 11 15 16 9" /></svg>
+);
+const IconCal = () => (
+  <svg width="16" height="16" {...ico}><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+);
 const IconPin = () => (
   <svg width="16" height="16" {...ico}><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
 );
@@ -777,7 +826,7 @@ function StatCard({ label, value, delta, series, color, t }) {
 }
 
 // ── Filter chips ───────────────────────────────────────────────
-function FilterChip({ label, icon, options, selected, onChange, searchable, t }) {
+function FilterChip({ label, icon, options, selected, onChange, searchable, single, t }) {
   const [pos, setPos] = useState(null);
   const [q, setQ]     = useState("");
   const wrapRef = useRef(null);
@@ -820,8 +869,10 @@ function FilterChip({ label, icon, options, selected, onChange, searchable, t })
     ? `${t(label)}: ${firstLabel}${selected.length > 1 ? ` +${selected.length - 1}` : ""}`
     : t(label);
 
-  const toggleVal = (v) =>
+  const toggleVal = (v) => {
+    if (single) { onChange(selected.includes(v) ? [] : [v]); setPos(null); return; }
     onChange(selected.includes(v) ? selected.filter(x => x !== v) : [...selected, v]);
+  };
 
   const needle = q.trim().toLowerCase();
   const shown  = needle ? options.filter(o => o.label.toLowerCase().includes(needle)) : options;
@@ -853,7 +904,7 @@ function FilterChip({ label, icon, options, selected, onChange, searchable, t })
               <label className="od-fpop__item" key={o.value}>
                 <input type="checkbox" className="od-cb" checked={selected.includes(o.value)} onChange={() => toggleVal(o.value)} />
                 <span className="od-fpop__lbl">{o.label}</span>
-                <span className="od-fpop__n">{o.count}</span>
+                {o.count !== undefined && <span className="od-fpop__n">{o.count}</span>}
               </label>
             ))}
           </div>
@@ -885,6 +936,98 @@ function ToggleChip({ label, icon, on, onToggle, t }) {
   );
 }
 
+// ── Assignee cell: avatar/plus + team menu ─────────────────────
+const initials = (name) =>
+  String(name || "").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+
+function AssigneeCell({ order, team, t, onAssign, onAdd, onRemove }) {
+  const [pos,  setPos]  = useState(null);
+  const [name, setName] = useState("");
+  const btnRef = useRef(null);
+
+  useEffect(() => {
+    if (!pos) return;
+    const close = (e) => {
+      const el = e?.target;
+      if (el && el.closest && el.closest(".od-amenu")) return;
+      setPos(null);
+    };
+    const onDown = (e) => {
+      if (e.target.closest?.(".od-amenu")) return;
+      if (btnRef.current && btnRef.current.contains(e.target)) return;
+      setPos(null);
+    };
+    const onKey = (e) => { if (e.key === "Escape") setPos(null); };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [pos]);
+
+  const toggle = () => {
+    if (pos) { setPos(null); return; }
+    const r = btnRef.current.getBoundingClientRect();
+    setName("");
+    setPos({ top: r.bottom + 6, left: Math.max(12, Math.min(r.left, window.innerWidth - 272)) });
+  };
+
+  const pick = (value) => { setPos(null); onAssign(order._id, value); };
+
+  const submitNew = async (e) => {
+    e.preventDefault();
+    const n = name.trim();
+    if (!n) return;
+    const saved = await onAdd(n);
+    if (saved) pick(saved);
+  };
+
+  return (
+    <div style={{ minWidth: 0 }}>
+      {order.assignee ? (
+        <button ref={btnRef} type="button" className="od-asg-btn" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos}>
+          <span className="od-av-sm">{initials(order.assignee)}</span>
+          <span className="od-asg-name">{order.assignee}</span>
+        </button>
+      ) : (
+        <button ref={btnRef} type="button" className="od-asg" onClick={toggle} title={t("Assignee")} aria-label={t("Assignee")} aria-haspopup="menu" aria-expanded={!!pos}>
+          <IconPlus />
+        </button>
+      )}
+
+      {pos && createPortal(
+        <div className="od-smenu od-amenu" style={{ top: pos.top, left: pos.left }} role="menu">
+          {order.assignee && (
+            <button type="button" role="menuitem" onClick={() => pick("")}>{t("Unassign")}</button>
+          )}
+          {team.length === 0 && <p className="od-amenu__empty">{t("No team members yet")}</p>}
+          {team.map(m => (
+            <div className="od-amenu__row" key={m._id}>
+              <button type="button" role="menuitem" className={m.name === order.assignee ? "is-on" : ""} onClick={() => pick(m.name)}>
+                <span className="od-av-sm">{initials(m.name)}</span>
+                <span className="od-asg-name">{m.name}</span>
+              </button>
+              <button type="button" className="od-amenu__x" title={t("Remove")} aria-label={t("Remove")} onClick={() => onRemove(m._id)}>
+                <IconX />
+              </button>
+            </div>
+          ))}
+          <form className="od-amenu__add" onSubmit={submitNew}>
+            <input value={name} onChange={e => setName(e.target.value)} maxLength={40} placeholder={t("Add team member")} aria-label={t("Add team member")} />
+            <button type="submit" className="od-amenu__go" aria-label={t("Add")}><IconPlus /></button>
+          </form>
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+}
+
 // ── Create Order modal ─────────────────────────────────────────
 const emptyLine = () => ({ productId: "", quantity: 1, color: "", size: "" });
 
@@ -896,6 +1039,7 @@ function CreateOrderModal({ t, lang, onClose, onCreated }) {
   const [city,       setCity]       = useState("");
   const [commune,    setCommune]    = useState("");
   const [address,    setAddress]    = useState("");
+  const [deliveryType, setDeliveryType] = useState("home");
   const [note,       setNote]       = useState("");
   const [lines,      setLines]      = useState([emptyLine()]);
   const [error,      setError]      = useState("");
@@ -963,6 +1107,8 @@ function CreateOrderModal({ t, lang, onClose, onCreated }) {
           municipality: commune.trim(),
           address:      address.trim(),
           note:         note.trim(),
+          deliveryType,
+          createdVia:   "dashboard",
           items: picked.map(l => ({
             productId: l.productId,
             quantity:  Math.max(1, Number(l.quantity) || 1),
@@ -1028,6 +1174,13 @@ function CreateOrderModal({ t, lang, onClose, onCreated }) {
           <label className="od-fld">
             <span className="od-lbl">{t("Address")}</span>
             <input className="od-inp" value={address} onChange={e => setAddress(e.target.value)} />
+          </label>
+
+          <label className="od-fld">
+            <span className="od-lbl">{t("Delivery Type")}</span>
+            <select className="od-inp" value={deliveryType} onChange={e => setDeliveryType(e.target.value)}>
+              {Object.entries(DELIVERY_TYPES).map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
+            </select>
           </label>
 
           <div className="od-fld">
@@ -1126,12 +1279,17 @@ const OrdersManagement = () => {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState("");
   const [notif,   setNotif]   = useState(null);
-  const [filter,  setFilter]  = useState("all");
+  const [statusSel, setStatusSel] = useState([]);   // فلتر الحالة (متعدد) — مشترك بين التبويبات والشريحة
   const [period,  setPeriod]  = useState("all");
   const [query,   setQuery]   = useState("");
   const [wilayas, setWilayas]  = useState([]);      // فلتر الولايات (متعدد)
   const [prodsSel, setProdsSel] = useState([]);     // فلتر المنتجات (متعدد)
   const [dupOnly, setDupOnly]  = useState(false);   // الطلبات المكررة (نفس الهاتف)
+  const [assigneeSel,  setAssigneeSel]  = useState([]);
+  const [confirmerSel, setConfirmerSel] = useState([]);
+  const [deliverySel,  setDeliverySel]  = useState([]);
+  const [viaSel,       setViaSel]       = useState([]);
+  const [team,         setTeam]         = useState([]); // أعضاء فريق المتجر
   const [detail,  setDetail]  = useState(null);   // الطلب المعروض في نافذة التفاصيل
   const [creating, setCreating] = useState(false); // نافذة إنشاء طلب
   const [selected, setSelected] = useState(() => new Set()); // الطلبات المحددة (checkbox)
@@ -1165,12 +1323,54 @@ const OrdersManagement = () => {
       });
       const data = await res.json();
       if (!res.ok) return notify(data.message || "Something went wrong ❌", "error");
-      setOrders(prev => prev.map(o => o._id === orderId ? { ...o, status: newStatus } : o));
+      setOrders(prev => prev.map(o => o._id === orderId
+        ? { ...o, status: newStatus, confirmedBy: data.order?.confirmedBy ?? o.confirmedBy }
+        : o));
       notify("Status updated ✅");
     } catch { notify("Connection error ❌", "error"); }
   };
 
-  useEffect(() => { fetchOrders(); }, []);
+  const authHeaders = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
+
+  const fetchTeam = async () => {
+    try {
+      const res  = await fetch(`${API()}/api/orders/team`, { headers: authHeaders() });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data)) setTeam(data);
+    } catch { /* ignore */ }
+  };
+
+  // يرجع الاسم المحفوظ، ولا null إذا فشل
+  const addMember = async (name) => {
+    try {
+      const res  = await fetch(`${API()}/api/orders/team`, { method: "POST", headers: authHeaders(), body: JSON.stringify({ name }) });
+      const data = await res.json();
+      if (!res.ok) { notify(data.message || "Something went wrong ❌", "error"); return null; }
+      setTeam(data);
+      return data.find(m => m.name.toLowerCase() === name.toLowerCase())?.name || null;
+    } catch { notify("Connection error ❌", "error"); return null; }
+  };
+
+  const removeMember = async (memberId) => {
+    try {
+      const res  = await fetch(`${API()}/api/orders/team/${memberId}`, { method: "DELETE", headers: authHeaders() });
+      const data = await res.json();
+      if (!res.ok) return notify(data.message || "Something went wrong ❌", "error");
+      setTeam(data);
+    } catch { notify("Connection error ❌", "error"); }
+  };
+
+  const assignOrder = async (orderId, assignee) => {
+    try {
+      const res  = await fetch(`${API()}/api/orders/assign/${orderId}`, { method: "PUT", headers: authHeaders(), body: JSON.stringify({ assignee }) });
+      const data = await res.json();
+      if (!res.ok) return notify(data.message || "Something went wrong ❌", "error");
+      setOrders(prev => prev.map(o => o._id === orderId ? { ...o, assignee: data.order?.assignee ?? assignee } : o));
+      notify("Assignee updated ✅");
+    } catch { notify("Connection error ❌", "error"); }
+  };
+
+  useEffect(() => { fetchOrders(); fetchTeam(); }, []);
 
   // Escape يسكر النوافذ
   useEffect(() => {
@@ -1187,7 +1387,7 @@ const OrdersManagement = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [creating]);
 
-  useEffect(() => { setPage(1); }, [filter, period, query, pageSize, wilayas, prodsSel, dupOnly]);
+  useEffect(() => { setPage(1); }, [statusSel, period, query, pageSize, wilayas, prodsSel, dupOnly, assigneeSel, confirmerSel, deliverySel, viaSel]);
 
   if (loading) return (
     <div className="pp-loading">
@@ -1226,6 +1426,28 @@ const OrdersManagement = () => {
     new Set(orderProducts(o)).forEach(n => productMap.set(n, (productMap.get(n) || 0) + 1));
   });
   const byCountThenLabel = (a, b) => b.count - a.count || a.label.localeCompare(b.label);
+  const countBy = (keyFn) => {
+    const m = new Map();
+    orders.forEach(o => { const k = keyFn(o); m.set(k, (m.get(k) || 0) + 1); });
+    return m;
+  };
+  const assigneeCount  = countBy(o => o.assignee || NONE);
+  const confirmerCount = countBy(o => o.confirmedBy || NONE);
+  const deliveryCount  = countBy(o => o.deliveryType || "home");
+  const viaCount       = countBy(o => o.createdVia || "store");
+  const personLabel    = (v) => (v === NONE ? null : v === "Owner" ? t("Owner") : v);
+  const personOpts = (countMap, noneLabel, extraNames = []) => {
+    const names = new Set([...extraNames, ...[...countMap.keys()].filter(k => k !== NONE)]);
+    const list = [...names]
+      .map(v => ({ value: v, label: personLabel(v), count: countMap.get(v) || 0 }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    return [{ value: NONE, label: t(noneLabel), count: countMap.get(NONE) || 0 }, ...list];
+  };
+  const assigneeOpts  = personOpts(assigneeCount, "Unassigned", team.map(m => m.name));
+  const confirmerOpts = personOpts(confirmerCount, "Not confirmed");
+  const deliveryOpts  = Object.entries(DELIVERY_TYPES).map(([value, label]) => ({ value, label: t(label), count: deliveryCount.get(value) || 0 }));
+  const viaOpts       = Object.entries(CREATED_VIA).map(([value, label]) => ({ value, label: t(label), count: viaCount.get(value) || 0 }));
+
   const wilayaOpts = [...wilayaMap.entries()]
     .map(([value, count]) => ({ value, count, label: getCityLabel(value, lang) }))
     .sort(byCountThenLabel);
@@ -1239,6 +1461,10 @@ const OrdersManagement = () => {
     if (wilayas.length  && !wilayas.includes(o.shippingCity)) return false;
     if (prodsSel.length && !orderProducts(o).some(n => prodsSel.includes(n))) return false;
     if (dupOnly && !isDup(o)) return false;
+    if (assigneeSel.length  && !assigneeSel.includes(o.assignee || NONE))      return false;
+    if (confirmerSel.length && !confirmerSel.includes(o.confirmedBy || NONE))  return false;
+    if (deliverySel.length  && !deliverySel.includes(o.deliveryType || "home")) return false;
+    if (viaSel.length       && !viaSel.includes(o.createdVia || "store"))      return false;
     if (!q) return true;
     const hay = [
       orderNo(o),
@@ -1246,6 +1472,8 @@ const OrdersManagement = () => {
       o.phone,
       o.shippingCity,
       getCityLabel(o.shippingCity, "en"),
+      o.assignee,
+      o.confirmedBy,
       o.productId?.name,
       ...(o.items || []).map(it => it.name),
     ].filter(Boolean).join(" ").toLowerCase();
@@ -1263,7 +1491,10 @@ const OrdersManagement = () => {
     delivered: scoped.filter(o => o.status === "delivered").length,
     cancelled: scoped.filter(o => o.status === "cancelled").length,
   };
-  const visible = filter === "all" ? scoped : scoped.filter(o => o.status === filter);
+  const visible = statusSel.length ? scoped.filter(o => statusSel.includes(o.status)) : scoped;
+  const tabOn   = (key) => (key === "all" ? statusSel.length === 0 : statusSel.length === 1 && statusSel[0] === key);
+  const statusOpts = FILTERS.filter(f => f.key !== "all").map(f => ({ value: f.key, label: t(f.label), count: counts[f.key] }));
+  const dateOpts   = PERIODS.filter(p => p.key !== "all").map(p => ({ value: p.key, label: t(p.label) }));
 
   // ── بطاقات الإحصائيات ──
   const cur  = calcMetrics(scoped);
@@ -1287,8 +1518,10 @@ const OrdersManagement = () => {
       delta: dOf(() => mkDelta(hasPrev ? cur.cancelled - prev.cancelled : null, "", false)) },
   ];
 
-  const hasFilters = wilayas.length > 0 || prodsSel.length > 0 || dupOnly;
-  const clearAll   = () => { setWilayas([]); setProdsSel([]); setDupOnly(false); };
+  const hasFilters = statusSel.length > 0 || period !== "all" || wilayas.length > 0 || prodsSel.length > 0 || dupOnly
+    || assigneeSel.length > 0 || confirmerSel.length > 0 || deliverySel.length > 0 || viaSel.length > 0;
+  const clearAll   = () => { setStatusSel([]); setPeriod("all"); setWilayas([]); setProdsSel([]); setDupOnly(false);
+    setAssigneeSel([]); setConfirmerSel([]); setDeliverySel([]); setViaSel([]); };
 
   // ترقيم الصفحات
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
@@ -1315,12 +1548,16 @@ const OrdersManagement = () => {
   const exportCsv = () => {
     const source = selected.size > 0 ? visible.filter(o => selected.has(o._id)) : visible;
     if (source.length === 0) return notify("No orders to export ❌", "error");
-    const head = ["Customer", "Phone", "Product", "Wilaya", "Address", "Amount (DA)", "Status", "Date"];
+    const head = ["Customer", "Phone", "Product", "Wilaya", "Address", "Amount (DA)", "Status", "Date", "Delivery type", "Assignee", "Confirmed by", "Created via"];
     const rows = source.map(o => [
       o.customerName, o.phone, itemsText(o), getCityLabel(o.shippingCity, lang), o.address,
       o.totalPrice || 0,
       STATUS_CONFIG[o.status]?.label || o.status,
       o.createdAt ? new Date(o.createdAt).toLocaleString("en-GB") : "",
+      DELIVERY_TYPES[o.deliveryType] || DELIVERY_TYPES.home,
+      o.assignee || "",
+      o.confirmedBy || "",
+      CREATED_VIA[o.createdVia] || CREATED_VIA.store,
     ]);
     const csv = "\uFEFF" + [head, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
@@ -1350,9 +1587,6 @@ const OrdersManagement = () => {
           <button className="od-circ" onClick={fetchOrders} title={t("Refresh")} aria-label={t("Refresh")}>
             <IconRefresh />
           </button>
-          <button className="od-circ" onClick={exportCsv} title={t("Export")} aria-label={t("Export")}>
-            <IconDownload />
-          </button>
           <button className="od-btn-create" onClick={() => setCreating(true)}>
             <IconPlus />
             {t("Create Order")}
@@ -1366,9 +1600,9 @@ const OrdersManagement = () => {
           <button
             key={f.key}
             role="tab"
-            aria-selected={filter === f.key}
-            className={`od-chip${filter === f.key ? " is-on" : ""}`}
-            onClick={() => setFilter(f.key)}
+            aria-selected={tabOn(f.key)}
+            className={`od-chip${tabOn(f.key) ? " is-on" : ""}`}
+            onClick={() => setStatusSel(f.key === "all" ? [] : [f.key])}
           >
             {t(f.label)}
             <span className="od-chip__n">{counts[f.key]}</span>
@@ -1403,12 +1637,22 @@ const OrdersManagement = () => {
 
       {/* ══ FILTER CHIPS ══ */}
       <div className="od-frow">
+        <FilterChip label="Status" icon={<IconTag />} options={statusOpts} selected={statusSel} onChange={setStatusSel} t={t} />
+        <FilterChip label="Date" icon={<IconCal />} options={dateOpts} single
+          selected={period === "all" ? [] : [period]} onChange={(v) => setPeriod(v[0] || "all")} t={t} />
         <FilterChip label="Wilaya"  icon={<IconPin />} options={wilayaOpts}  selected={wilayas}  onChange={setWilayas}  searchable t={t} />
         <FilterChip label="Product" icon={<IconBox />} options={productOpts} selected={prodsSel} onChange={setProdsSel} searchable t={t} />
+        <FilterChip label="Assignee"      icon={<IconUser />} options={assigneeOpts}  selected={assigneeSel}  onChange={setAssigneeSel}  searchable t={t} />
+        <FilterChip label="Confirmed by"  icon={<IconTag />}  options={confirmerOpts} selected={confirmerSel} onChange={setConfirmerSel} searchable t={t} />
+        <FilterChip label="Delivery Type" icon={<IconShip />} options={deliveryOpts}  selected={deliverySel}  onChange={setDeliverySel}  t={t} />
         <ToggleChip label="Duplicates" icon={<IconCopy />} on={dupOnly} onToggle={() => setDupOnly(v => !v)} t={t} />
+        <FilterChip label="Created via"   icon={<IconMonitor />} options={viaOpts}    selected={viaSel}       onChange={setViaSel}       t={t} />
         {hasFilters && (
           <button type="button" className="od-clearall" onClick={clearAll}>{t("Clear all")}</button>
         )}
+        <button type="button" className="od-fc od-export" onClick={exportCsv}>
+          <IconDownload /> {t("Export")}
+        </button>
       </div>
 
       {/* ══ TABLE ══ */}
@@ -1428,6 +1672,7 @@ const OrdersManagement = () => {
                 <span>{t("Delivery")}</span>
                 <span>{t("Status")}</span>
                 <span>{t("Assignee")}</span>
+                <span>{t("Confirmed by")}</span>
                 <span className="od-th-r">{t("Total")}</span>
               </div>
 
@@ -1479,14 +1724,24 @@ const OrdersManagement = () => {
                     {/* التوصيل */}
                     <div style={{ minWidth: 0 }}>
                       <p className="od-dv">{[getCityLabel(order.shippingCity, lang), order.municipality].filter(Boolean).join(", ") || "—"}</p>
-                      {order.address && <p className="od-dvs">{order.address}</p>}
+                      <p className="od-dvs" title={order.address || undefined}>{t(DELIVERY_TYPES[order.deliveryType] || DELIVERY_TYPES.home)}</p>
                     </div>
 
                     {/* الحالة + المدة */}
                     <StatusCell order={order} t={t} onChange={handleUpdateStatus} />
 
                     {/* المسؤول */}
-                    <span className="od-asg" title={t("Assignee")}><IconPlus /></span>
+                    <AssigneeCell order={order} team={team} t={t} onAssign={assignOrder} onAdd={addMember} onRemove={removeMember} />
+
+                    {/* من أكّد الطلب */}
+                    {order.confirmedBy ? (
+                      <span className="od-cby">
+                        <span className="od-av-sm">{initials(personLabel(order.confirmedBy))}</span>
+                        <span className="od-asg-name">{personLabel(order.confirmedBy)}</span>
+                      </span>
+                    ) : (
+                      <span className="od-dash">—</span>
+                    )}
 
                     {/* المجموع */}
                     <span className="od-total">DZD {(order.totalPrice || 0).toLocaleString("en-US")}</span>
@@ -1573,6 +1828,10 @@ const OrdersManagement = () => {
               <div className="od-dl__row"><span className="od-dl__k">{t("Product")}</span><span className="od-dl__v">{itemsText(detail) || "—"}</span></div>
               <div className="od-dl__row"><span className="od-dl__k">{t("Amount")}</span><span className="od-dl__v" style={{ color: "#10b981" }}>{(detail.totalPrice || 0).toLocaleString("en-US")} DA</span></div>
               <div className="od-dl__row"><span className="od-dl__k">{t("Status")}</span><StatusBadge status={detail.status} t={t} /></div>
+              <div className="od-dl__row"><span className="od-dl__k">{t("Delivery Type")}</span><span className="od-dl__v">{t(DELIVERY_TYPES[detail.deliveryType] || DELIVERY_TYPES.home)}</span></div>
+              <div className="od-dl__row"><span className="od-dl__k">{t("Assignee")}</span><span className="od-dl__v">{detail.assignee || "—"}</span></div>
+              <div className="od-dl__row"><span className="od-dl__k">{t("Confirmed by")}</span><span className="od-dl__v">{personLabel(detail.confirmedBy) || "—"}</span></div>
+              <div className="od-dl__row"><span className="od-dl__k">{t("Created via")}</span><span className="od-dl__v">{t(CREATED_VIA[detail.createdVia] || CREATED_VIA.store)}</span></div>
               {detail.createdAt && (
                 <div className="od-dl__row"><span className="od-dl__k">{t("Date")}</span><span className="od-dl__v">{new Date(detail.createdAt).toLocaleString("en-GB")}</span></div>
               )}

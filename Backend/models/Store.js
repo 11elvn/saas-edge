@@ -13,6 +13,13 @@ const storeSchema = new mongoose.Schema(
     secondaryColor:  { type: String, default: "#0f172a" },
     fontFamily:      { type: String, enum: ["Inter","Poppins","Cairo","Roboto"], default: "Inter" },
 
+    // ✦ أعضاء فريق المتجر (للتعيين في الطلبات) — select:false باش ما يتسربوش فـ API العام للمتجر
+    teamMembers: {
+      type: [{ name: { type: String, required: true, trim: true, maxlength: 40 } }],
+      default: [],
+      select: false,
+    },
+
     // ✦ Page Builder — كل إعدادات الثيم
     themeConfig: {
       type: mongoose.Schema.Types.Mixed,
