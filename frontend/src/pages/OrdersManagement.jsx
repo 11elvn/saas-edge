@@ -83,6 +83,8 @@ const CSS = `
   border:1px solid rgba(255,255,255,.9);
   background:
     radial-gradient(520px 340px at 92% -6%, rgba(167,139,250,.55), transparent 70%),
+    radial-gradient(420px 300px at 6% 2%, rgba(251,207,232,.45), transparent 70%),
+    radial-gradient(380px 280px at 100% 72%, rgba(186,230,253,.45), transparent 70%),
     radial-gradient(460px 360px at -4% 105%, rgba(196,181,253,.5), transparent 70%),
     radial-gradient(380px 260px at 55% 48%, rgba(221,214,254,.45), transparent 70%),
     #faf7ff;
@@ -128,6 +130,9 @@ const CSS = `
   padding:18px 20px 14px;border-radius:22px;background:#fff;
   border:1px solid rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(137,75,244,.08);
 }
+.od-sc__top{display:flex;align-items:center;gap:8px;}
+.od-sc__ic{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.od-sc__ic svg{width:15px;height:15px;}
 .od-sc__l{font-size:.85rem;font-weight:500;color:#6b7280;margin:0;}
 .od-sc__v{font-size:1.9rem;font-weight:700;line-height:1.15;color:#111827;margin:6px 0 2px;}
 .od-sc__d{font-size:.8rem;font-weight:600;margin:0 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -179,6 +184,7 @@ const CSS = `
 }
 .od-chip:hover{color:#894bf4;box-shadow:0 4px 16px rgba(137,75,244,.18);}
 .od-chip:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
+.od-chip__dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;}
 .od-chip__n{
   min-width:24px;height:24px;padding:0 7px;border-radius:999px;
   display:inline-flex;align-items:center;justify-content:center;
@@ -340,6 +346,16 @@ const CSS = `
 .od-cby{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-width:0;font-size:.84rem;font-weight:600;color:#111827;}
 .od-asg-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .od-dash{color:#c9c4d9;}
+.od-bd{
+  display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;
+  font-size:.72rem;font-weight:600;white-space:nowrap;width:fit-content;
+}
+.od-bd svg{width:12px;height:12px;}
+.od-bd--teal{background:#E1F5EE;color:#085041;}
+.od-bd--amber{background:#FAEEDA;color:#633806;}
+.od-bd--blue{background:#E6F1FB;color:#0C447C;}
+.od-bd--purple{background:#EEEDFE;color:#3C3489;}
+.od-dv + .od-bd{margin-top:5px;}
 .od-av-sm{
   width:28px;height:28px;border-radius:50%;flex-shrink:0;background:#ede9ff;color:#894bf4;
   font-size:.7rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;
@@ -538,6 +554,15 @@ const IconNext  = () => (<svg width="16" height="16" {...ico}><polyline points="
 const IconLast  = () => (<svg width="16" height="16" {...ico}><polyline points="13 17 18 12 13 7" /><polyline points="6 17 11 12 6 7" /></svg>);
 const IconPlus  = () => (<svg width="16" height="16" {...ico} strokeWidth={2.5}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>);
 
+const IconCart = () => (
+  <svg width="16" height="16" {...ico}><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" /></svg>
+);
+const IconPercent = () => (
+  <svg width="16" height="16" {...ico}><line x1="19" y1="5" x2="5" y2="19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg>
+);
+const IconXCircle = () => (
+  <svg width="16" height="16" {...ico}><circle cx="12" cy="12" r="9" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+);
 const IconUser = () => (
   <svg width="16" height="16" {...ico}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
 );
@@ -788,6 +813,14 @@ const normPhone = (p) => String(p || "").replace(/\s/g, "");
 const orderProducts = (o) =>
   (o.items?.length ? o.items.map(it => it.name) : [o.productId?.name]).filter(Boolean);
 
+// ── Stat card tones (color encodes meaning) ────────────────────
+const STAT_TONES = {
+  total:     { bg: "#EEEDFE", fg: "#534AB7", spark: "#7F77DD", icon: <IconCart /> },
+  confirmed: { bg: "#EAF3DE", fg: "#3B6D11", spark: "#639922", icon: <IconTag /> },
+  rate:      { bg: "#E6F1FB", fg: "#185FA5", spark: "#378ADD", icon: <IconPercent /> },
+  cancelled: { bg: "#FBEAF0", fg: "#993556", spark: "#D4537E", icon: <IconXCircle /> },
+};
+
 // ── Sparkline ──────────────────────────────────────────────────
 function Sparkline({ data, color }) {
   const W = 120, H = 30, P = 3;
@@ -810,17 +843,20 @@ function Sparkline({ data, color }) {
   );
 }
 
-function StatCard({ label, value, delta, series, color, t }) {
+function StatCard({ label, value, delta, series, tone, t }) {
   return (
     <div className="od-sc">
-      <p className="od-sc__l">{t(label)}</p>
+      <div className="od-sc__top">
+        <span className="od-sc__ic" style={{ background: tone.bg, color: tone.fg }}>{tone.icon}</span>
+        <p className="od-sc__l">{t(label)}</p>
+      </div>
       <p className="od-sc__v">{value}</p>
       <p className={`od-sc__d od-sc__d--${delta ? delta.tone : "flat"}`}>
         {delta
           ? <>{delta.text}{delta.text !== "—" && <span className="od-sc__vs"> {t("vs previous")}</span>}</>
           : t("All time")}
       </p>
-      <Sparkline data={series} color={color} />
+      <Sparkline data={series} color={tone.spark} />
     </div>
   );
 }
@@ -937,6 +973,16 @@ function ToggleChip({ label, icon, on, onToggle, t }) {
 }
 
 // ── Assignee cell: avatar/plus + team menu ─────────────────────
+const AVATAR_TONES = [
+  ["#EEEDFE", "#3C3489"], ["#E1F5EE", "#085041"], ["#FAECE7", "#712B13"], ["#FBEAF0", "#72243E"],
+  ["#E6F1FB", "#0C447C"], ["#EAF3DE", "#27500A"], ["#FAEEDA", "#633806"],
+];
+const avatarTone = (name) => {
+  let h = 0;
+  for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const [background, color] = AVATAR_TONES[h % AVATAR_TONES.length];
+  return { background, color };
+};
 const initials = (name) =>
   String(name || "").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 
@@ -991,7 +1037,7 @@ function AssigneeCell({ order, team, t, onAssign, onAdd, onRemove }) {
     <div style={{ minWidth: 0 }}>
       {order.assignee ? (
         <button ref={btnRef} type="button" className="od-asg-btn" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos}>
-          <span className="od-av-sm">{initials(order.assignee)}</span>
+          <span className="od-av-sm" style={avatarTone(order.assignee)}>{initials(order.assignee)}</span>
           <span className="od-asg-name">{order.assignee}</span>
         </button>
       ) : (
@@ -1009,7 +1055,7 @@ function AssigneeCell({ order, team, t, onAssign, onAdd, onRemove }) {
           {team.map(m => (
             <div className="od-amenu__row" key={m._id}>
               <button type="button" role="menuitem" className={m.name === order.assignee ? "is-on" : ""} onClick={() => pick(m.name)}>
-                <span className="od-av-sm">{initials(m.name)}</span>
+                <span className="od-av-sm" style={avatarTone(m.name)}>{initials(m.name)}</span>
                 <span className="od-asg-name">{m.name}</span>
               </button>
               <button type="button" className="od-amenu__x" title={t("Remove")} aria-label={t("Remove")} onClick={() => onRemove(m._id)}>
@@ -1604,6 +1650,7 @@ const OrdersManagement = () => {
             className={`od-chip${tabOn(f.key) ? " is-on" : ""}`}
             onClick={() => setStatusSel(f.key === "all" ? [] : [f.key])}
           >
+            {f.key !== "all" && <i className="od-chip__dot" style={{ background: STATUS_CONFIG[f.key].color }} />}
             {t(f.label)}
             <span className="od-chip__n">{counts[f.key]}</span>
           </button>
@@ -1620,7 +1667,7 @@ const OrdersManagement = () => {
           t={t}
         />
         {statCards.map(s => (
-          <StatCard key={s.key} label={s.label} value={s.value} delta={s.delta} series={s.series} color={s.color} t={t} />
+          <StatCard key={s.key} label={s.label} value={s.value} delta={s.delta} series={s.series} tone={STAT_TONES[s.key]} t={t} />
         ))}
       </div>
 
@@ -1694,12 +1741,18 @@ const OrdersManagement = () => {
                     <div>
                       <button type="button" className="od-num" onClick={() => setDetail(order)}>{orderNo(order)}</button>
                       <p className="od-date">{fmtDate(order.createdAt)}</p>
+                      <span className={`od-bd od-bd--${order.createdVia === "dashboard" ? "purple" : "blue"}`} style={{ marginTop: 5 }}>
+                        {t(CREATED_VIA[order.createdVia] || CREATED_VIA.store)}
+                      </span>
                     </div>
 
                     {/* الزبون + الهاتف */}
                     <div style={{ minWidth: 0 }}>
                       <p className="od-name">{order.customerName}</p>
                       <p className="od-phone">{order.phone}</p>
+                      {isDup(order) && (
+                        <span className="od-bd od-bd--amber" style={{ marginTop: 5 }}><IconCopy />{t("Duplicate")}</span>
+                      )}
                     </div>
 
                     {/* المنتج: صورة + اسم + سعر */}
@@ -1724,7 +1777,9 @@ const OrdersManagement = () => {
                     {/* التوصيل */}
                     <div style={{ minWidth: 0 }}>
                       <p className="od-dv">{[getCityLabel(order.shippingCity, lang), order.municipality].filter(Boolean).join(", ") || "—"}</p>
-                      <p className="od-dvs" title={order.address || undefined}>{t(DELIVERY_TYPES[order.deliveryType] || DELIVERY_TYPES.home)}</p>
+                      <span className={`od-bd od-bd--${order.deliveryType === "stopdesk" ? "amber" : "teal"}`} title={order.address || undefined}>
+                        {t(DELIVERY_TYPES[order.deliveryType] || DELIVERY_TYPES.home)}
+                      </span>
                     </div>
 
                     {/* الحالة + المدة */}
@@ -1736,7 +1791,7 @@ const OrdersManagement = () => {
                     {/* من أكّد الطلب */}
                     {order.confirmedBy ? (
                       <span className="od-cby">
-                        <span className="od-av-sm">{initials(personLabel(order.confirmedBy))}</span>
+                        <span className="od-av-sm" style={avatarTone(personLabel(order.confirmedBy))}>{initials(personLabel(order.confirmedBy))}</span>
                         <span className="od-asg-name">{personLabel(order.confirmedBy)}</span>
                       </span>
                     ) : (
