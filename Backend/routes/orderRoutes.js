@@ -274,27 +274,35 @@ router.put("/update-status/:id", auth, async (req, res) => {
       });
     }
 
-    // ✦ إذا تم إلغاء الطلب — نرجع المخزون لكل منتج فالطلب (وليس فقط +1)
+    // ✦ تحديث atomic: ينجح غير إذا الحالة مازالت كيما قريناها
+    // (بلاها، طلبين "إلغاء" فنفس اللحظة يرجعو المخزون مرتين)
+    const changes = { status };
+    if (order.status === "pending" && status === "shipped") {
+      changes.confirmedBy = order.assignee || "Owner";
+    }
+
+    const updated = await Order.findOneAndUpdate(
+      { _id: order._id, status: order.status },
+      { $set: changes },
+      { new: true }
+    );
+    if (!updated) {
+      return res.status(409).json({ message: "تغيرت حالة الطلب، حدّث الصفحة ❌" });
+    }
+
+    // ✦ إذا تم إلغاء الطلب — نرجع المخزون لكل منتج فالطلب
     if (status === "cancelled") {
-      const restoreItems = order.items?.length
-        ? order.items
-        : (order.productId ? [{ productId: order.productId, quantity: order.quantity || 1 }] : []);
+      const restoreItems = updated.items?.length
+        ? updated.items
+        : (updated.productId ? [{ productId: updated.productId, quantity: updated.quantity || 1 }] : []);
       await Promise.all(
         restoreItems.map(it => Product.findByIdAndUpdate(it.productId, { $inc: { stock: it.quantity } }))
       );
     }
 
-    // ✦ التأكيد = الانتقال من pending إلى shipped: نسجلو شكون أكد الطلب
-    if (order.status === "pending" && status === "shipped") {
-      order.confirmedBy = order.assignee || "Owner";
-    }
-
-    order.status = status;
-    await order.save();
-
     res.status(200).json({
       message: "تم تحديث حالة الطلب ✅",
-      order,
+      order: updated,
     });
 
   } catch (error) {

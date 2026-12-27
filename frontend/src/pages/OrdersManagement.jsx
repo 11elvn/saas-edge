@@ -1344,6 +1344,7 @@ const OrdersManagement = () => {
   const [creating, setCreating] = useState(false); // نافذة إنشاء طلب
   const [selected, setSelected] = useState(() => new Set()); // الطلبات المحددة (checkbox)
   const [page,     setPage]     = useState(1);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [pageSize, setPageSize] = useState(20);
 
   const notify = (msg, type = "success") => {
@@ -1595,6 +1596,18 @@ const OrdersManagement = () => {
   });
 
   // تصدير الطلبات الظاهرة (حسب الفلتر والبحث) إلى CSV
+  // ── إجراءات جماعية على الطلبات المحددة (الظاهرة برك) ──
+  const picked = visible.filter(o => selected.has(o._id));
+  const eligible = (st) => picked.filter(o => (NEXT_STATUS[o.status] || []).includes(st));
+  const bulkUpdate = async (st) => {
+    const list = eligible(st);
+    if (!window.confirm(`${t(STATUS_CONFIG[st].label)}: ${list.length} ${t("orders")}?`)) return;
+    setBulkBusy(true);
+    for (const o of list) await handleUpdateStatus(o._id, st);
+    setSelected(new Set());
+    setBulkBusy(false);
+  };
+
   const exportCsv = () => {
     const source = selected.size > 0 ? visible.filter(o => selected.has(o._id)) : visible;
     if (source.length === 0) return notify("No orders to export ❌", "error");
@@ -1705,6 +1718,18 @@ const OrdersManagement = () => {
           <IconDownload /> {t("Export")}
         </button>
       </div>
+
+      {picked.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
+          <strong>{picked.length} {t("selected")}</strong>
+          {["shipped", "delivered", "cancelled"].map(st => eligible(st).length > 0 && (
+            <button key={st} type="button" className="od-fc od-export" disabled={bulkBusy}
+              style={{ color: STATUS_CONFIG[st].color }} onClick={() => bulkUpdate(st)}>
+              {t(STATUS_CONFIG[st].label)} ({eligible(st).length})
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* ══ TABLE ══ */}
       <div className="od-card">
@@ -1883,7 +1908,9 @@ const OrdersManagement = () => {
               <div className="od-dl__row"><span className="od-dl__k">{t("Customer")}</span><span className="od-dl__v">{detail.customerName}</span></div>
               <div className="od-dl__row"><span className="od-dl__k">{t("Phone")}</span><span className="od-dl__v od-dl__v--ltr">{detail.phone}</span></div>
               <div className="od-dl__row"><span className="od-dl__k">{t("Wilaya")}</span><span className="od-dl__v">{getCityLabel(detail.shippingCity, lang) || "—"}</span></div>
+              <div className="od-dl__row"><span className="od-dl__k">{t("Commune")}</span><span className="od-dl__v">{detail.municipality || "—"}</span></div>
               <div className="od-dl__row"><span className="od-dl__k">{t("Address")}</span><span className="od-dl__v">{detail.address || "—"}</span></div>
+              <div className="od-dl__row"><span className="od-dl__k">{t("Note")}</span><span className="od-dl__v">{detail.note || "—"}</span></div>
               <div className="od-dl__row"><span className="od-dl__k">{t("Product")}</span><span className="od-dl__v">{itemsText(detail) || "—"}</span></div>
               <div className="od-dl__row"><span className="od-dl__k">{t("Amount")}</span><span className="od-dl__v" style={{ color: "#10b981" }}>{(detail.totalPrice || 0).toLocaleString("en-US")} DA</span></div>
               <div className="od-dl__row"><span className="od-dl__k">{t("Status")}</span><StatusBadge status={detail.status} t={t} /></div>
