@@ -308,6 +308,37 @@ function injectCSS() {
 .prp-icon-btn:hover{background:#f4f1fe;color:#894bf4;}
 .prp-pag-btn{border-radius:99px;}
 .prp-pag-btn.active{background:#894bf4;border-color:#894bf4;}
+
+/* light colors */
+.prp-pill--ok{background:#ecfdf5;color:#047857;}
+.prp-pill--low{background:#fffbeb;color:#92400e;}
+.prp-pill--out{background:#fef2f2;color:#b91c1c;}
+.prp-pill--ok b,.prp-pill--low b,.prp-pill--out b{background:#fff;color:inherit;}
+.prp-pill--ok.on{background:#047857;color:#fff;}
+.prp-pill--low.on{background:#b45309;color:#fff;}
+.prp-pill--out.on{background:#b91c1c;color:#fff;}
+.prp-pill--ok.on b,.prp-pill--low.on b,.prp-pill--out.on b{background:rgba(255,255,255,.22);color:#fff;}
+
+/* ─── Add / Edit product modal ─── */
+.prp-overlay{background:rgba(30,20,60,.38);backdrop-filter:blur(4px);padding:16px;}
+.prp-modal{border-radius:26px;background:#faf9ff;border:1px solid #fff;box-shadow:0 24px 70px rgba(137,75,244,.28);font-family:'Inter','Cairo',sans-serif;}
+.prp-modal-head{padding:18px 22px;background:linear-gradient(110deg,#f3eeff,#fdf0f8);border-bottom:1px solid #ede9fe;}
+.prp-modal-head h2{font-size:1.15rem;font-weight:700;color:#1c1830;}
+.prp-close{width:40px;height:40px;border-radius:50%;background:#fff;border:1px solid #ebe7f7;}
+.prp-close:hover{color:#894bf4;background:#f4f1fe;}
+.prp-modal-body{padding:14px;display:flex;flex-direction:column;gap:12px;}
+.prp-msection{background:#fff;border:1px solid #eee9fb;border-radius:18px;padding:18px;flex-shrink:0;}
+.prp-msection:last-child{border-bottom:1px solid #eee9fb;}
+.prp-stitle{color:#6d28d9;font-weight:600;text-transform:none;letter-spacing:0;font-size:.85rem;}
+.prp-lbl{font-size:.78rem;font-weight:600;color:#6b6880;text-transform:none;letter-spacing:0;}
+.prp-inp{min-height:44px;border-radius:14px;border:1px solid #e6e0f5;background:#fff;padding:0 14px;}
+.prp-textarea{padding:12px 14px;min-height:90px;}
+.prp-inp:focus{border-color:#894bf4;box-shadow:0 0 0 3px rgba(137,75,244,.16);background:#fff;}
+.prp-modal-foot{padding:14px 18px;background:#fff;border-top:1px solid #ede9fe;}
+.prp-foot-cancel,.prp-foot-save{min-height:44px;padding:0 24px;border-radius:99px;}
+.prp-foot-cancel{border:1px solid #ebe7f7;background:#fff;}
+.prp-foot-save{background:#894bf4;color:#fff;border:0;box-shadow:0 4px 14px rgba(137,75,244,.28);}
+@media (max-width:600px){.prp-row,.prp-row3{grid-template-columns:1fr;}}
 `;
   document.head.appendChild(s);
 }
@@ -654,7 +685,7 @@ export default function ProductsPage() {
       <div className="prp-pills">
         {STOCK_TABS.map(x => (
           <button key={x.key} type="button" aria-pressed={stockSel === x.key}
-            className={`prp-pill${stockSel === x.key ? " on" : ""}`} onClick={() => setStockSel(x.key)}>
+            className={`prp-pill prp-pill--${x.key}${stockSel === x.key ? " on" : ""}`} onClick={() => setStockSel(x.key)}>
             {x.label}<b>{filtered.filter(p => x.match(p.stock ?? 0)).length}</b>
           </button>
         ))}
