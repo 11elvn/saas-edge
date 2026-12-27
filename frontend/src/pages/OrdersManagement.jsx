@@ -509,12 +509,24 @@ const CSS = `
 .od-grid .od-row--head{padding:14px 20px;background:#faf9ff;}
 .od-grid :is(.od-name,.od-pname,.od-dv,.od-asg-btn){font-weight:500;}
 .od-grid .od-av{width:40px;height:40px;}
+.od-grid .od-thumb{width:44px;height:44px;border-radius:12px;overflow:hidden;}
+.od-thumb img{width:100%;height:100%;object-fit:cover;}
 .od-sub2{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:.76rem;color:#6b6880;white-space:nowrap;}
 .od-grid .od-num{display:inline;font-size:.76rem;font-weight:500;color:#6b6880;}
 .od-grid .od-st{background:transparent!important;border-color:transparent!important;padding:0;font-weight:600;}
 .od-grid .od-age{margin-top:0;padding-left:12px;}
 .od-grid .od-age i{display:none;}
 .od-cur{font-size:.7rem;font-weight:500;color:#6b6880;}
+
+/* footer: design C */
+.od-foot{padding:16px 20px;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;}
+.od-foot b{font-weight:600;color:#1c1830;}
+.od-prog{width:260px;max-width:100%;}
+.od-prog__txt{display:flex;justify-content:space-between;gap:12px;font-size:.78rem;font-weight:500;color:#6b6880;}
+.od-prog__track{height:5px;margin-top:9px;border-radius:99px;background:#ede9fe;overflow:hidden;}
+.od-prog__track i{display:block;height:100%;border-radius:99px;background:#894bf4;transition:width .2s;}
+.od-nav{display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:#f6f4fd;font-weight:600;color:#1c1830;}
+.od-nav .od-pgb{border:0;}
 
 @media (max-width:1100px){
   .od-stats{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -561,10 +573,8 @@ const IconImage = () => (
   <svg width="18" height="18" {...ico}><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>
 );
 const IconChev = () => (<svg width="13" height="13" {...ico} strokeWidth={2.5}><polyline points="6 9 12 15 18 9" /></svg>);
-const IconFirst = () => (<svg width="16" height="16" {...ico}><polyline points="11 17 6 12 11 7" /><polyline points="18 17 13 12 18 7" /></svg>);
 const IconPrev  = () => (<svg width="16" height="16" {...ico}><polyline points="15 18 9 12 15 6" /></svg>);
 const IconNext  = () => (<svg width="16" height="16" {...ico}><polyline points="9 18 15 12 9 6" /></svg>);
-const IconLast  = () => (<svg width="16" height="16" {...ico}><polyline points="13 17 18 12 13 7" /><polyline points="6 17 11 12 6 7" /></svg>);
 const IconPlus  = () => (<svg width="16" height="16" {...ico} strokeWidth={2.5}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>);
 
 const IconCart = () => (
@@ -600,6 +610,20 @@ const IconBox = () => (
 const IconCopy = () => (
   <svg width="16" height="16" {...ico}><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
 );
+
+// صورة المنتج: نجربو الروابط وحدة وحدة، وإذا كامل فشلو تبان الأيقونة
+function Thumb({ sources }) {
+  const list = [...new Set(sources.filter(Boolean))];
+  const [failed, setFailed] = useState([]);
+  const src = list.find(u => !failed.includes(u));
+  return (
+    <span className="od-thumb">
+      {src
+        ? <img src={src} alt="" onError={() => setFailed(f => [...f, src])} />
+        : <IconImage />}
+    </span>
+  );
+}
 
 // نص المنتجات لسطر واحد (للتصدير والتفاصيل)
 const itemsText = (o) =>
@@ -1766,7 +1790,6 @@ const OrdersManagement = () => {
               {pageRows.map(order => {
                 const first = order.items?.[0];
                 const extra = (order.items?.length || 0) - 1;
-                const img   = first?.image || order.productId?.images?.[0] || order.productId?.image || "";
                 const prodName = first?.name || order.productId?.name;
                 const variant  = first ? [first.color, first.size].filter(Boolean).join(" · ") : "";
 
@@ -1795,9 +1818,7 @@ const OrdersManagement = () => {
 
                     {/* المنتج: صورة + اسم + سعر */}
                     <div className="od-prod">
-                      <span className="od-thumb" style={img ? { backgroundImage: `url("${String(img).replace(/"/g, "%22")}")` } : undefined}>
-                        {!img && <IconImage />}
-                      </span>
+                      <Thumb sources={[first?.image, first?.currentImage, order.productId?.images?.[0], order.productId?.image]} />
                       <div style={{ minWidth: 0 }}>
                         <p className="od-pname">
                           {prodName || <span style={{ color: "#fca5a5" }}>{t("Deleted product")}</span>}
@@ -1864,10 +1885,15 @@ const OrdersManagement = () => {
         )}
 
         <div className="od-foot">
-          <span>
-            {t("Showing")} <strong>{showFrom}</strong> {t("to")} <strong>{showTo}</strong> {t("of")} <strong>{visible.length}</strong> {t("results")}
-            {selected.size > 0 && <> · <strong>{selected.size}</strong> {t("selected")}</>}
-          </span>
+          <div className="od-prog">
+            <div className="od-prog__txt">
+              <span>{t("Showing")} <b>{showFrom}–{showTo}</b></span>
+              <span><b>{visible.length}</b> {t("orders")}{selected.size > 0 && <> · <b>{selected.size}</b> {t("selected")}</>}</span>
+            </div>
+            <div className="od-prog__track">
+              <i style={{ width: `${visible.length ? (showTo / visible.length) * 100 : 0}%` }} />
+            </div>
+          </div>
           <div className="od-pg">
             <label className="od-rpp">
               {t("Rows per page")}
@@ -1875,12 +1901,10 @@ const OrdersManagement = () => {
                 {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
-            <span><strong>{t("Page")} {curPage} {t("of")} {totalPages}</strong></span>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button type="button" className="od-pgb" onClick={() => setPage(1)} disabled={curPage <= 1} aria-label={t("First page")}><IconFirst /></button>
+            <div className="od-nav">
               <button type="button" className="od-pgb" onClick={() => setPage(curPage - 1)} disabled={curPage <= 1} aria-label={t("Previous page")}><IconPrev /></button>
+              <span>{curPage} / {totalPages}</span>
               <button type="button" className="od-pgb" onClick={() => setPage(curPage + 1)} disabled={curPage >= totalPages} aria-label={t("Next page")}><IconNext /></button>
-              <button type="button" className="od-pgb" onClick={() => setPage(totalPages)} disabled={curPage >= totalPages} aria-label={t("Last page")}><IconLast /></button>
             </div>
           </div>
         </div>

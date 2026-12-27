@@ -187,7 +187,17 @@ router.get("/my-orders", auth, async (req, res) => {
 
     const orders = await Order.find({ storeId: store._id })
       .sort({ createdAt: -1 })
-      .populate("productId", "name currentPrice image images");
+      .populate("productId", "name currentPrice image images")
+      .lean();
+
+    // ✦ الصورة الحالية لكل منتج — احتياط إذا الصورة المحفوظة فالطلب فارغة ولا مكسورة
+    const ids = orders.flatMap(o => (o.items || []).map(it => it.productId));
+    const products = await Product.find({ _id: { $in: ids }, storeId: store._id })
+      .select("image images").lean();
+    const imageById = new Map(products.map(p => [String(p._id), p.images?.[0] || p.image || ""]));
+    orders.forEach(o => (o.items || []).forEach(it => {
+      it.currentImage = imageById.get(String(it.productId)) || "";
+    }));
 
     res.status(200).json(orders);
 
