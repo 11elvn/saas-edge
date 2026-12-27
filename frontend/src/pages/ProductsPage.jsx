@@ -280,7 +280,35 @@ function injectCSS() {
   box-shadow: 0 4px 20px rgba(0,0,0,.18);
 }
 .prp-toast.err { background: #ef4444; }
-  `;
+  
+/* ─── Same look as the Orders page ─── */
+.prp-wrap{gap:16px;padding:24px;border-radius:22px;border:1px solid rgba(255,255,255,.9);font-family:'Inter','Cairo',sans-serif;
+  background:radial-gradient(520px 340px at 92% -6%,rgba(167,139,250,.55),transparent 70%),radial-gradient(420px 300px at 6% 2%,rgba(251,207,232,.45),transparent 70%),radial-gradient(460px 360px at -4% 105%,rgba(196,181,253,.5),transparent 70%),#faf7ff;}
+.prp-btn-add{height:42px;padding:0 20px;border-radius:99px;background:#894bf4;color:#fff;border:0;}
+.prp-pills{display:flex;gap:8px;flex-wrap:wrap;}
+.prp-pill{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 10px 0 18px;border-radius:99px;border:0;background:#fff;color:#374151;font:600 .85rem inherit;cursor:pointer;box-shadow:0 2px 10px rgba(137,75,244,.10);}
+.prp-pill b{min-width:24px;height:24px;padding:0 6px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;background:#f4f1fe;color:#7c3aed;font-size:.75rem;}
+.prp-pill.on{background:#894bf4;color:#fff;}
+.prp-pill.on b{background:rgba(255,255,255,.25);color:#fff;}
+.prp-card{border-radius:22px;border:0;overflow-x:auto;box-shadow:0 4px 20px rgba(137,75,244,.07);}
+.prp-search,.prp-select{height:42px;border-radius:99px;border:1px solid #e6e0f5;background:#fff;padding:0 16px;}
+.prp-search:focus{border-color:#894bf4;}
+.prp-badge{background:#f4f1fe;color:#7c3aed;}
+.prp-table{min-width:760px;font-variant-numeric:tabular-nums;}
+.prp-table thead tr{background:#faf9ff;}
+.prp-table thead th{text-transform:none;letter-spacing:0;font-size:.78rem;color:#6b6880;padding:14px 20px;}
+.prp-table td{padding:14px 20px;}
+.prp-table tbody tr:hover{background:#f7f5fe;}
+.prp-thumb,.prp-no-thumb{width:48px;height:48px;border-radius:12px;background:#ede9fe;object-fit:cover;}
+.prp-pname,.prp-price-cur{font-weight:500;color:#1c1830;}
+.prp-cat{border:0;background:#f4f1fe;color:#5b21b6;border-radius:99px;}
+.prp-stock{border:0;background:transparent!important;padding:0;font-weight:600;display:inline-flex;align-items:center;gap:7px;}
+.prp-stock::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;}
+.prp-icon-btn{width:40px;height:40px;border-radius:50%;border-color:#ebe7f7;}
+.prp-icon-btn:hover{background:#f4f1fe;color:#894bf4;}
+.prp-pag-btn{border-radius:99px;}
+.prp-pag-btn.active{background:#894bf4;border-color:#894bf4;}
+`;
   document.head.appendChild(s);
 }
 
@@ -474,6 +502,7 @@ export default function ProductsPage() {
   const [search,    setSearch]    = useState("");
   const [filterCat, setFilterCat] = useState("");
   const [page,      setPage]      = useState(1);
+  const [stockSel,  setStockSel]  = useState("all");
 
   useEffect(() => { injectCSS(); }, []);
 
@@ -507,7 +536,7 @@ export default function ProductsPage() {
     Promise.all([loadProducts(), loadCats()]).finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => { setPage(1); }, [search, filterCat]);
+  useEffect(() => { setPage(1); }, [search, filterCat, stockSel]);
 
   // Filtered
   const filtered = products.filter(p => {
@@ -517,8 +546,17 @@ export default function ProductsPage() {
       : true;
     return ms && mc;
   });
-  const totalPages = Math.ceil(filtered.length / PER_PAGE);
-  const paged      = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const STOCK_TABS = [
+    { key: "all", label: "All",          match: () => true },
+    { key: "ok",  label: "In stock",     match: (n) => n > 5 },
+    { key: "low", label: "Low stock",    match: (n) => n > 0 && n <= 5 },
+    { key: "out", label: "Out of stock", match: (n) => n <= 0 },
+  ];
+  const tab   = STOCK_TABS.find(x => x.key === stockSel);
+  const shown = filtered.filter(p => tab.match(p.stock ?? 0));
+
+  const totalPages = Math.ceil(shown.length / PER_PAGE);
+  const paged      = shown.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   // Create
   const handleCreate = async ({ name, desc, price, oldPrice, stock, image, catId, colors, sizes }) => {
@@ -612,13 +650,23 @@ export default function ProductsPage() {
         </button>
       </div>
 
+      {/* Stock pills */}
+      <div className="prp-pills">
+        {STOCK_TABS.map(x => (
+          <button key={x.key} type="button" aria-pressed={stockSel === x.key}
+            className={`prp-pill${stockSel === x.key ? " on" : ""}`} onClick={() => setStockSel(x.key)}>
+            {x.label}<b>{filtered.filter(p => x.match(p.stock ?? 0)).length}</b>
+          </button>
+        ))}
+      </div>
+
       {/* Table card */}
       <div className="prp-card">
         {/* Card header: search + filter */}
         <div className="prp-card-head">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <h2 style={{ margin: 0 }}>All Products</h2>
-            <span className="prp-badge">{filtered.length}</span>
+            <span className="prp-badge">{shown.length}</span>
           </div>
           <div className="prp-filters">
             <input
@@ -716,7 +764,6 @@ export default function ProductsPage() {
                             <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
                           </svg>
                         </button>
-                        <button className="prp-dots">···</button>
                       </div>
                     </td>
 
