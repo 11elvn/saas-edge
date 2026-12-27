@@ -286,7 +286,7 @@ function injectCSS() {
   background:radial-gradient(520px 340px at 92% -6%,rgba(167,139,250,.55),transparent 70%),radial-gradient(420px 300px at 6% 2%,rgba(251,207,232,.45),transparent 70%),radial-gradient(460px 360px at -4% 105%,rgba(196,181,253,.5),transparent 70%),#faf7ff;}
 .prp-btn-add{height:42px;padding:0 20px;border-radius:99px;background:#894bf4;color:#fff;border:0;}
 .prp-pills{display:flex;gap:8px;flex-wrap:wrap;}
-.prp-pill{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 10px 0 18px;border-radius:99px;border:0;background:#fff;color:#374151;font:600 .85rem inherit;cursor:pointer;box-shadow:0 2px 10px rgba(137,75,244,.10);}
+.prp-pill{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 8px 0 16px;border-radius:99px;border:1px solid rgba(255,255,255,.9);background:#fff;color:#374151;font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;box-shadow:0 2px 10px rgba(137,75,244,.10);}
 .prp-pill b{min-width:24px;height:24px;padding:0 6px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;background:#f4f1fe;color:#7c3aed;font-size:.75rem;}
 .prp-pill.on{background:#894bf4;color:#fff;}
 .prp-pill.on b{background:rgba(255,255,255,.25);color:#fff;}
@@ -335,6 +335,23 @@ function injectCSS() {
 .prp-foot-cancel{border:1px solid #ebe7f7;background:#fff;}
 .prp-foot-save{background:#894bf4;color:#fff;border:0;box-shadow:0 4px 14px rgba(137,75,244,.28);}
 @media (max-width:600px){.prp-row,.prp-row3{grid-template-columns:1fr;}}
+
+/* same type & icons as Orders */
+.prp-wrap,.prp-wrap button,.prp-wrap input,.prp-wrap select,.prp-wrap textarea{font-family:'Inter','Cairo',sans-serif;}
+.prp-topbar h1{font-size:1.5rem;font-weight:700;color:#111827;line-height:1.2;}
+.prp-btn-add{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;font-weight:600;box-shadow:0 4px 14px rgba(137,75,244,.25);}
+.prp-pill.on{box-shadow:0 4px 14px rgba(137,75,244,.28);}
+.prp-searchbar{display:flex;align-items:center;gap:10px;height:44px;padding:0 18px;border-radius:99px;background:#fff;color:#9ca3af;box-shadow:0 2px 10px rgba(137,75,244,.10);}
+.prp-searchbar:focus-within{box-shadow:0 0 0 2px #894bf4;}
+.prp-searchbar input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:.85rem;color:#111827;}
+.prp-card-head h2{font-size:.95rem;font-weight:600;}
+.prp-table td{font-size:.84rem;color:#111827;}
+.prp-table thead th{font-weight:600;}
+.prp-pname{font-size:.84rem;}
+.prp-pdesc{font-size:.76rem;color:#9ca3af;}
+.prp-icon-btn{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;color:#6b7280;background:#fff;}
+.prp-icon-btn svg{width:16px;height:16px;}
+.prp-no-thumb{display:flex;align-items:center;justify-content:center;color:#894bf4;}
 `;
   document.head.appendChild(s);
 }
@@ -687,6 +704,12 @@ export default function ProductsPage() {
         ))}
       </div>
 
+      {/* Search */}
+      <label className="prp-searchbar">
+        <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products" aria-label="Search products" />
+      </label>
+
       {/* Table card */}
       <div className="prp-card">
         {/* Card header: search + filter */}
@@ -696,12 +719,6 @@ export default function ProductsPage() {
             <span className="prp-badge">{shown.length}</span>
           </div>
           <div className="prp-filters">
-            <input
-              className="prp-search"
-              placeholder="🔍 Search products..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
             <select className="prp-select" value={filterCat} onChange={e => setFilterCat(e.target.value)}>
               <option value="">All categories</option>
               {cats.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
@@ -714,8 +731,7 @@ export default function ProductsPage() {
           <div className="prp-empty"><div className="prp-spinner" /></div>
         ) : paged.length === 0 ? (
           <div className="prp-empty">
-            <span>📦</span>
-            <p>{products.length === 0 ? "No products yet — add your first one" : "No results found"}</p>
+                        <p>{products.length === 0 ? "No products yet — add your first one" : "No results found"}</p>
           </div>
         ) : (
           <>
@@ -739,7 +755,7 @@ export default function ProductsPage() {
                       <div className="prp-prod-cell">
                         {p.image
                           ? <img src={p.image} alt={p.name} className="prp-thumb" onError={e => e.target.src = DEFAULT_IMG} />
-                          : <div className="prp-no-thumb">📦</div>
+                          : <div className="prp-no-thumb"><svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
                         }
                         <div>
                           <p className="prp-pname">{p.name}</p>
