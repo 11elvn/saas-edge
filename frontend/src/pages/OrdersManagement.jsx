@@ -503,6 +503,19 @@ const CSS = `
 .od-pgb:focus-visible{outline:2px solid #894bf4;outline-offset:2px;}
 .od-empty{padding:48px 20px;text-align:center;color:#9ca3af;font-size:.9rem;}
 
+/* design 3: customer first */
+.od-grid{min-width:980px;font-variant-numeric:tabular-nums;font-family:'Inter','Cairo',sans-serif;}
+.od-grid .od-row{grid-template-columns:24px minmax(240px,2fr) minmax(180px,1.5fr) 1.1fr 1fr 1fr minmax(110px,.9fr);gap:16px;padding:14px 20px;}
+.od-grid .od-row--head{padding:14px 20px;background:#faf9ff;}
+.od-grid :is(.od-name,.od-pname,.od-dv,.od-asg-btn){font-weight:500;}
+.od-grid .od-av{width:40px;height:40px;}
+.od-sub2{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:.76rem;color:#6b6880;white-space:nowrap;}
+.od-grid .od-num{display:inline;font-size:.76rem;font-weight:500;color:#6b6880;}
+.od-grid .od-st{background:transparent!important;border-color:transparent!important;padding:0;font-weight:600;}
+.od-grid .od-age{margin-top:0;padding-left:12px;}
+.od-grid .od-age i{display:none;}
+.od-cur{font-size:.7rem;font-weight:500;color:#6b6880;}
+
 @media (max-width:1100px){
   .od-stats{grid-template-columns:repeat(2,minmax(0,1fr));}
   .od-stats > .od-dsel{grid-column:1 / -1;height:auto;}
@@ -1742,13 +1755,11 @@ const OrdersManagement = () => {
             <div className="od-grid">
               <div className="od-row od-row--head">
                 <input type="checkbox" className="od-cb" checked={allOnPage} onChange={toggleAllOnPage} aria-label={t("Select all")} />
-                <span>{t("Order Number")}</span>
                 <span>{t("Customer")}</span>
                 <span>{t("Items")}</span>
                 <span>{t("Delivery")}</span>
                 <span>{t("Status")}</span>
                 <span>{t("Assignee")}</span>
-                <span>{t("Confirmed by")}</span>
                 <span className="od-th-r">{t("Total")}</span>
               </div>
 
@@ -1766,22 +1777,20 @@ const OrdersManagement = () => {
                       checked={selected.has(order._id)} onChange={() => toggleOne(order._id)}
                       aria-label={t("Select order")} />
 
-                    {/* رقم الطلب + التاريخ */}
-                    <div>
-                      <button type="button" className="od-num" onClick={() => setDetail(order)}>{orderNo(order)}</button>
-                      <p className="od-date">{fmtDate(order.createdAt)}</p>
-                      <span className={`od-bd od-bd--${order.createdVia === "dashboard" ? "purple" : "blue"}`} style={{ marginTop: 5 }}>
-                        {t(CREATED_VIA[order.createdVia] || CREATED_VIA.store)}
-                      </span>
-                    </div>
-
-                    {/* الزبون + الهاتف */}
-                    <div style={{ minWidth: 0 }}>
-                      <p className="od-name">{order.customerName}</p>
-                      <p className="od-phone">{order.phone}</p>
-                      {isDup(order) && (
-                        <span className="od-bd od-bd--amber" style={{ marginTop: 5 }}><IconCopy />{t("Duplicate")}</span>
-                      )}
+                    {/* الزبون + رقم الطلب + الهاتف */}
+                    <div className="od-cust">
+                      <span className="od-av" style={avatarTone(order.customerName)}>{initials(order.customerName)}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <p className="od-name">{order.customerName}</p>
+                        <div className="od-sub2">
+                          <button type="button" className="od-num" onClick={() => setDetail(order)}>{orderNo(order)}</button>
+                          <span>·</span>
+                          <span dir="ltr">{order.phone}</span>
+                        </div>
+                        {isDup(order) && (
+                          <span className="od-bd od-bd--amber" style={{ marginTop: 5 }}><IconCopy />{t("Duplicate")}</span>
+                        )}
+                      </div>
                     </div>
 
                     {/* المنتج: صورة + اسم + سعر */}
@@ -1806,29 +1815,26 @@ const OrdersManagement = () => {
                     {/* التوصيل */}
                     <div style={{ minWidth: 0 }}>
                       <p className="od-dv">{[getCityLabel(order.shippingCity, lang), order.municipality].filter(Boolean).join(", ") || "—"}</p>
-                      <span className={`od-bd od-bd--${order.deliveryType === "stopdesk" ? "amber" : "teal"}`} title={order.address || undefined}>
+                      <p className="od-dvs" title={order.address || undefined}>
                         {t(DELIVERY_TYPES[order.deliveryType] || DELIVERY_TYPES.home)}
-                      </span>
+                      </p>
                     </div>
 
                     {/* الحالة + المدة */}
                     <StatusCell order={order} t={t} onChange={handleUpdateStatus} />
 
-                    {/* المسؤول */}
-                    <AssigneeCell order={order} team={team} t={t} onAssign={assignOrder} onAdd={addMember} onRemove={removeMember} />
+                    <div style={{ minWidth: 0 }}>
+                      <AssigneeCell order={order} team={team} t={t} onAssign={assignOrder} onAdd={addMember} onRemove={removeMember} />
+                      {order.confirmedBy && (
+                        <p className="od-dvs">{t("Confirmed by")}: {personLabel(order.confirmedBy)}</p>
+                      )}
+                    </div>
 
-                    {/* من أكّد الطلب */}
-                    {order.confirmedBy ? (
-                      <span className="od-cby">
-                        <span className="od-av-sm" style={avatarTone(personLabel(order.confirmedBy))}>{initials(personLabel(order.confirmedBy))}</span>
-                        <span className="od-asg-name">{personLabel(order.confirmedBy)}</span>
-                      </span>
-                    ) : (
-                      <span className="od-dash">—</span>
-                    )}
-
-                    {/* المجموع */}
-                    <span className="od-total">DZD {(order.totalPrice || 0).toLocaleString("en-US")}</span>
+                    {/* المجموع + التاريخ */}
+                    <div className="od-total">
+                      {(order.totalPrice || 0).toLocaleString("en-US")} <span className="od-cur">DZD</span>
+                      <p className="od-date">{fmtDate(order.createdAt)}</p>
+                    </div>
 
                     {/* أزرار تظهر عند hover */}
                     <div className="od-hov">
