@@ -309,15 +309,11 @@ function injectCSS() {
 .prp-pag-btn{border-radius:99px;}
 .prp-pag-btn.active{background:#894bf4;border-color:#894bf4;}
 
-/* light colors */
-.prp-pill--ok{background:#ecfdf5;color:#047857;}
-.prp-pill--low{background:#fffbeb;color:#92400e;}
-.prp-pill--out{background:#fef2f2;color:#b91c1c;}
-.prp-pill--ok b,.prp-pill--low b,.prp-pill--out b{background:#fff;color:inherit;}
-.prp-pill--ok.on{background:#047857;color:#fff;}
-.prp-pill--low.on{background:#b45309;color:#fff;}
-.prp-pill--out.on{background:#b91c1c;color:#fff;}
-.prp-pill--ok.on b,.prp-pill--low.on b,.prp-pill--out.on b{background:rgba(255,255,255,.22);color:#fff;}
+/* color dots */
+.prp-pill--ok::before,.prp-pill--low::before,.prp-pill--out::before{content:"";width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.prp-pill--ok::before{background:#10b981;}
+.prp-pill--low::before{background:#f59e0b;}
+.prp-pill--out::before{background:#ef4444;}
 
 /* ─── Add / Edit product modal ─── */
 .prp-overlay{background:rgba(30,20,60,.38);backdrop-filter:blur(4px);padding:16px;}
